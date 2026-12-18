@@ -1,0 +1,91 @@
+\clearpage
+\makeatletter
+\newcommand{\searchrows}[1]{\@@input #1.tex }
+\makeatother
+\section{Early Counterexample Searches}
+\label{app:search}
+
+Both searches use two causal attention layers without MLPs and $N=n+1$ tokens.
+The pair embedding is a sum of a position vector and a value vector, each of norm at most $1/2$.
+The query embedding has norm at most one.
+We recomputed the tables from archived floating-point logs.
+The search procedures are heuristic and the results are not interval-certified.
+
+\subsection{E4. Searching for networks and adverse inputs}
+
+We report the two-hop subset of \path{experiments/gpu/results_v3_wc.jsonl}.
+We excluded the 54 one-hop calibration records.
+The implementation in \path{experiments/gpu/global_search.py} uses width $5n$, $(\beta,R)=(2,1)$, unit-bounded readouts and float32 arithmetic.
+For each $(n,H)$, two seeds yield four warm starts from a contrast initialization (noise scales $0.003$ and $0.03$) and four random starts (training logit multipliers 300 and 1,000).
+The random starts gradually tighten the norm caps from four times their target values.
+The code rescales matrices using spectral norms at evaluation.
+The reference run starts from paired selective and uniform heads that cancel distractors, then also undergoes margin optimization.
+It is a fitted baseline, not a theoretical upper bound.
+
+For each run, the selected checkpoint maximizes the minimum score gap on a fixed sample of 2,048 random inputs among the evaluated checkpoints.
+The second evaluation starts with 100,000 random inputs, constant and cyclic-shift tables, and 2,000 random tables with at most two values, using every start token for the structured families.
+From the 512 smallest gaps it performs three coordinate sweeps, trying every possible replacement for each table entry and then the start token.
+The two evaluations use different input sets.
+A negative gap identifies a classification failure in the numerical model, whereas a positive sampled minimum does not certify correctness on every input.
+
+\begin{table}[htbp]
+\centering
+\caption{E4. Each row has eight search runs plus one reference run. Positive counts runs with a positive selection minimum. Reversed counts the subset with a negative gap in the second evaluation. The last two columns report second-evaluation minima, maximized over eight runs for Best search.}
+\label{tab:e4}
+\begin{tabular}{@{}rrrrrr@{}}
+\toprule
+$n$ & $H$ & Positive & Reversed & Best search & Reference\\
+\midrule
+\searchrows{e4_rows}
+\bottomrule
+\end{tabular}
+\end{table}
+
+Only $(n,H)=(8,4)$ exceeded the reference after the second evaluation.
+At $n=32$ no search run retained a positive gap, although both references did.
+The failure to recover even the reference at larger sizes limits what the optimization can tell us about the best achievable rate.
+
+\subsection{E5. Searching for large interactions}
+
+For each design we draw distinct $s,t_1,t_2$ uniformly without replacement, two distinct output labels, and a random background table.
+The switches follow Section~\ref{sec:introduction}.
+Unlike the specific witness in Section~\ref{sec:four-inputs}, the sampled rows can occur anywhere.
+The margin reduction remains valid for each such design, but the late-row propagation argument need not apply to it.
+
+Write $m_n$ for the minimum of $\|\delta h_N^{(2)}\|_2$ over a sample of designs.
+The script \path{experiments/e5/mixed_diff.py} uses two heads, float64 arithmetic and spectral clipping.
+For the optimized models of width $4n$, Adam takes 400 steps at learning rate $0.003$ with 32 fresh designs per step.
+For batch norms $v_i$ the objective is the logarithm of
+$\max\{10^{-30},-\tau\log\sum_i\exp(-v_i/\tau)\}$, with $\tau$ set to $0.2$ times the detached batch median.
+We report the larger $m_n$ from two starts (seeds 0 and 1), evaluated on the same 512 designs (seed 7).
+The two deterministic controls have width $5n$ and use 128 designs (seed 1).
+Their mixed-difference norms are independent of the chosen design.
+
+\begin{table}[htbp]
+\centering
+\caption{E5. Sampled minimum mixed-difference norms, with endpoint slope $\log(m_{64}/m_8)/\log 8$ in table size $n$. The growing-gain control uses the listed first-layer budget and exceeds the fixed second-layer logit budget.}
+\label{tab:e5}
+\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabular}{@{}llrrrrr@{}}
+\toprule
+$(\beta,R)$ & Model & $n=8$ & $16$ & $32$ & $64$ & Slope\\
+\midrule
+\searchrows{e5_rows}
+\bottomrule
+\end{tabular}
+\end{table}
+
+To check both controls analytically, let $\kappa(g)=(e^g-1)/(e^g+N-1)$.
+A selective head with target logit $g$ and zero other logits, paired with a uniform head scaled by $-N/(e^g+N-1)$, writes $(R/2)\kappa(g)$ times the selected value basis vector at the query.
+The first gap is $\beta/2$.
+The second gap is $g_2=\beta R\kappa(\beta/2)/4$ for the fixed construction and $g_2=1$ for the growing-gain control.
+The alternating labels give $m_n=\sqrt{2}R\kappa(g_2)$ in either case.
+The latter control requires a logit operator norm $4/(R\kappa(\beta/2))$ in layer two.
+
+\paragraph{Scope and reproduction.}
+At $\rho_0=1$, the budget-based choice of $\Delta$ is $2\beta(1+HR)^2$.
+Even the smallest value in the capped runs gives $4e^4>218$, while $N\le65$.
+The endpoint slopes describe these particular runs and do not estimate the optimal asymptotic exponent.
+Run \path{python3 icml2027/search_tables.py} from the project root to regenerate Tables~\ref{tab:e4} and~\ref{tab:e5} from the E4 archive and \path{experiments/e5/run_b2.log} and \path{experiments/e5/run_b05.log}.
+The script checks the logged control values against the formulas above.

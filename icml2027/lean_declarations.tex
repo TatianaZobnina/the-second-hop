@@ -1,0 +1,63 @@
+\onecolumn
+\section{Checking the Formal Statements}
+\label{app:lean}
+
+With Lean and Mathlib 4.35.0, run \texttt{lake build} and then \texttt{lake env lean icml2027/CheckClaims.lean} at the project root. The script prints 18 statements and reports axiom dependencies for the 41 declarations below and the eight in Appendix~\ref{app:labels}. Our build used only \texttt{propext}, \texttt{Classical.choice} and \texttt{Quot.sound}.
+\begin{center}
+\small
+\renewcommand{\arraystretch}{1.0}
+\begin{tabular}{@{}ll@{}}
+\toprule
+Claim & Fully qualified Lean declaration \\
+\midrule
+Attention only & \path{AttentionHead.Regroup.attention_margin}\\
+Thm.~\ref{thm:smooth} & \path{AttentionHead.Regroup.smooth_margin_finite}\\
+\midrule
+Thm.~\ref{thm:comparison} & \path{AttentionHead.OneHead.comparison}\\
+Separation & \path{AttentionHead.OneHead.strict_separation}\\
+Exact maximum & \path{AttentionHead.OneHead.Lip.maximum}\\
+Extension & \path{AttentionHead.FiniteExtension.extend}\\
+Double lookup & \path{AttentionHead.OneHead.polynomial_relu}\\
+Smooth witness & \path{AttentionHead.OneHead.Smooth.attainment}\\
+\midrule
+Inputs & \path{AttentionHead.pcChooseLatePositions}\\
+& \path{AttentionHead.pcAnswer_fourCorners}\\
+& \path{AttentionHead.pcInputSquare_full_locality}\\
+\eqref{eq:margin-witness} & \path{AttentionHead.fourPoint_margin_le_half_mixedNorm}\\
+\eqref{eq:identity} & \path{FourPoint.fourPoint_identity_paper_notation}\\
+\eqref{eq:head-G} & \path{AttentionHead.head_gradient_action_norm_le}\\
+D3--D6 & \path{AttentionHead.head_hessian_action_eq_explicit_blocks}\\
+\eqref{eq:head-H} & \path{AttentionHead.Regroup.hessian}\\
+\eqref{eq:actual-att} & \path{AttentionHead.Regroup.layer_step}\\
+& \path{AttentionHead.Regroup.normalized_layer}\\
+\eqref{eq:actual-mlp} & \path{AttentionHead.SmoothResidualMLP.residual_mixedDiff_bound}\\
+\eqref{eq:scaled} & \path{AttentionHead.Regroup.network_majorized}\\
+\midrule
+SiLU & \path{AttentionHead.silu_deriv_abs_le_eleven_tenths}\\
+& \path{AttentionHead.silu_second_deriv_abs_le_half}\\
+\eqref{eq:swiglu-local} & \path{AttentionHead.swigluSmoothResidualMLP}\\
+SwiGLU & \path{AttentionHead.FiniteCausalSwiGLUData.smoothMLPData}\\
+\midrule
+Class gaps & \path{AttentionHead.SwiGLULower.gap_eq}\\
+Exact margin & \path{AttentionHead.SwiGLULower.finite_greatest}\\
+Admissibility & \path{AttentionHead.SwiGLULower.exists_admissible}\\
+\eqref{eq:finite-swiglu-lower} & \path{AttentionHead.SwiGLULower.two_sided}\\
+\eqref{eq:swiglu-limit} & \path{AttentionHead.SwiGLULower.finite_margin_limit}\\
+Positivity & \path{AttentionHead.SwiGLULower.limit_pos}\\
+SwiGLU margin & \path{AttentionHead.Regroup.swiglu_margin_finite}\\
+Common caps & \path{AttentionHead.Regroup.swiglu_margin_caps}\\
+Comparison & \path{AttentionHead.Regroup.recurrence_compare}\\
+Budgets & \path{AttentionHead.Regroup.Budgets.model_caps}\\
+Both bounds & \path{AttentionHead.Regroup.Budgets.decoder_bounds}\\
+Intervals & \path{AttentionHead.Regroup.Budgets.bounds}\\
+Rounding & \path{AttentionHead.Regroup.Budgets.rounding}\\
+\midrule
+Prop.~\ref{prop:relu} & \path{AttentionHead.PolyReLU.polynomial_relu}\\
+Prop.~\ref{prop:optimal} & \path{AttentionHead.OneLayer.upper}\\
+Finite bounds & \path{AttentionHead.OneLayer.bounds}\\
+Optimal order & \path{AttentionHead.OneLayer.optimal_order}\\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Lean indexes row $j$ by $j-1$ and the query by \texttt{Fin.last n}. Identity padding keeps the final radius fixed, so only the first $L$ layers incur hypotheses. Lean compares $(P,Q,Q')$ with $(ap,a^2\theta,ap')$ and uses \texttt{Khalf} $=Rc=K'/2$ in~\eqref{eq:rec}. For SwiGLU, \texttt{two\_sided} uses a scalar relaxation of the coarser recurrence in Appendix~\ref{app:margin-gap}. The experiments use the coordinate recurrence.

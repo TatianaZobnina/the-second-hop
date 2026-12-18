@@ -1,0 +1,35 @@
+\section{Related Work}
+\label{sec:related-work}
+
+\paragraph{From token influence to a score gap.}
+\citet[Lemma~5]{hahn2020limitations} bounds the effect of replacing one nonfinal symbol on the final state by $O(1/n)$. \citet[Theorem~3.2]{li2023stability} give an explicit inverse-length bound for replacing one example before the query in a norm-constrained transformer.
+Proposition~\ref{prop:optimal} applies this principle to two tables with different answers. Proposition~\ref{prop:relu} attains this rate with three heads and $e^{\beta/\sqrt3}\ge2$.
+Softmax dispersion limits retrieval at bounded logit scale \citep{velickovic2025softmax}. For counting, \citet[Theorems~1 and~4]{shaffy2026counting} find growing norm costs for rounded softmax regression at fixed dimension without normalization, while exact classification allows bounded parameters as the number of classes grows.
+
+\paragraph{Local and Boolean sensitivity.}
+\citet{yudin2025local} bound the local Lipschitz constant of attention using its weight distribution. \citet{emadi2026exact} computes the exact $\ell_\infty$-to-$\ell_1$ norm of the softmax Jacobian.
+For Boolean tasks, \citet{hahnrofin2024sensitive} relate input sensitivity to loss landscape sharpness, and \citet{kover2026volume} connect sensitivity profiles to parameter-space volume.
+\citet[Theorem~3 and Corollary~4]{kozachinskiy2026sensitivity} bound average sensitivity and exclude PARITY for a single fixed one-layer transformer across lengths.
+Under smoothness, our two switches isolate a mixed score difference of order $O(n^{-2})$.
+
+\paragraph{Parity and margins.}
+\citet[Theorem~2 and Corollary~1]{hsu2026parity} bounds resources for a given PARITY margin when the sum of head outputs lies in $[-1,1]^d$. In that model each ReLU gate satisfies $\|a\|_1+|b|\le1$ for incoming weights $a$ and bias $b$.
+For $n$-bit XOR, \citet[Corollary~1]{hsuxu2026multi} require in their model $HD\ge n$ for $H$ heads followed by a degree-$D$ polynomial threshold readout.
+Alternating sums also yield head lower bounds for attention-only models \citep{rajaraman2026head}. Here four signs turn a curvature bound into a margin bound after nonlinear processing.
+Our ReLU budget controls the global Euclidean Lipschitz constant and allows logarithmic depth.
+
+\paragraph{Computing compositions.}
+Finite-precision communication bounds cover one-layer composition \citep{peng2024limitations} and multilayer sequential composition \citep{chen2025limitations}.
+Simulating parallel algorithms gives transformer depth upper bounds \citep{sanford2024parallel}.
+\citet{eitan2026hybrid} study composition under different cache access rules.
+
+\citet[Theorem~3.4]{kozachinskiy2025strassen} exclude composition of two separately encoded functions by subpolynomial-size one-layer softmax transformers even at infinite precision.
+\citet{dooley2026vc} bound the VC and split VC dimensions of real-valued transformers with fixed architecture.
+With uniform attention, our code is a scaled sum of pair features as in Deep Sets \citep{zaheer2017sets}, together with a query. Theorem~\ref{thm:comparison} separates the effect of code distances from the interaction required by the labels.
+We compose one table with itself. Proposition~\ref{prop:relu} uses $O(n^2)$ units, outside the subpolynomial regime.
+
+\paragraph{Pointer chasing and recurrent computation.}
+For finite-precision pointer chasing, \citet{wang2026cache} gives a depth upper bound (Theorem~3.2) and conjectures a product lower bound (Conjecture~3.1). \citet{xie2026frozen} analyze how freezing keys and values changes the loop count for layered pointer chasing.
+Vanishing score gaps are compatible with exact classification \citep{chiang2022overcoming}. The $1/n^2$ curves in Figure~7(a) of \citet{xie2026frozen} concern specific PARITY constructions. Our comparison optimizes over three function classes on the same representation.
+Proposition~\ref{prop:swiglu} gives the exact limiting coefficient for two lookups in one arbitrary table. It attains the exponent in Theorem~\ref{thm:smooth}.
+Related work studies learned composition \citep{wang2026two}, latent two-hop failures in pretrained looped models \citep{chandradevan2026depth}, and recurrent pointer addressing \citep{wang2026poformer}.

@@ -1,0 +1,129 @@
+\clearpage
+\section{SwiGLU Checks Under the Length Condition}
+\label{app:swiglu-checks}
+
+\paragraph{Common budgets.}
+We used $L=H=2$, $\rho_0=1$, and $r_\ell=\tilde\rho_\ell$.
+For the numerical upper bounds we multiplied the targets $0.05,0.25,0.01^{1/3}$ for $\beta,R,\|W_i\|$, respectively, by $1+10^{-12}$ to allow for rounding.
+Using these caps in~\eqref{eq:radii}, \eqref{eq:swiglu-local} and~\eqref{eq:rec}--\eqref{eq:recmlp} gives $\Delta\approx0.239398$ and $\theta_2\approx16.0666$.
+All tested lengths satisfy~\eqref{eq:length}.
+The following comparisons use the three-coordinate recurrence of the paper directly. The archived scalar envelope additionally relaxes the coarser recurrence in Section~\ref{app:margin-gap}.
+
+\subsection{Finite bounds for Proposition~\ref{prop:swiglu}}
+\label{app:structured}
+
+For the decoder of Proposition~\ref{prop:swiglu}, the actual scales are $\beta=0.05$, $R=0.25$ and $w=0.2$. The caps above include slack for the numerical comparisons. To reproduce the exact score gap, set $a_0=1$ and use the following scalar form of the two lookups for $\ell=1,2$.
+\begin{equation}\label{eq:structured-gap}
+\begin{aligned}
+ g_\ell&=\beta a_{\ell-1}/2,&
+ Z_\ell&=N+e^{g_\ell}-1,&
+ z_\ell&=\frac{R(e^{g_\ell}-1)}{2Z_\ell},&
+ a_\ell&=z_\ell+w\,\phi(wz_\ell)\,wz_\ell .
+\end{aligned}
+\end{equation}
+Here $\phi=\mathrm{SiLU}$. The final margin $\gamma_N=a_2$ is the same on every table and start. In particular, the scalar calculation supplies a reference value independent of the floating-point forward pass.
+
+\paragraph{A finite lower bound.}
+For the stated weights, if $a_{\ell-1}\ge1/d_0$ with $d_0>0$, then
+$t=\exp(a_{\ell-1}/40)-1\ge1/(40d_0)$.
+The gate correction is nonnegative, so
+$a_\ell\ge z_\ell=t/[8(N+t)]\ge1/[8(40Nd_0+1)]$.
+Taking $d_0=1$ and then $d_0=320N+8$ gives
+\begin{equation}\label{eq:finite-swiglu-lower}
+ \gamma_N=a_2\ge\frac{1}{102400N^2+2560N+8}
+ \ge\frac{1}{104968N^2}.
+\end{equation}
+
+\paragraph{Numerical and formal checks.}
+For $n=5$, a float64 forward pass with the full causal mask over all inputs gave a minimum margin of $2.73534325\times10^{-7}$.
+The largest absolute coordinate error relative to the predicted pointer and answer blocks was below $1.4\times10^{-17}$.
+Lean verifies the decoder, its exact margin and both finite bounds in~\eqref{eq:finite-swiglu-lower}.
+In \path{SwiGLULowerFinite.lean}, \path{exists_admissible} certifies the budgets and \path{two_sided} applies a coarser scalar upper bound to the same margin.
+In \path{SwiGLULowerLimit.lean}, \path{finite_margin_limit} and \path{limit_pos} verify the limit and its positivity for the stated weights.
+
+\subsection{Random four-input designs}
+
+For $N\in\{64,128,256,512,1024\}$ we regenerated the same eight seeds (0 through 7) at each length.
+Each seed fixes a width-8 decoder with hidden width 16 and a vocabulary of 200 unit-normalized Gaussian embeddings.
+Gaussian matrices are rescaled to the target spectral norms.
+We sample three distinct zero-based positions from $\{N/2,\ldots,N-2\}$.
+One switch increments the first token ID by 1, the other increments the remaining two IDs by 7 and 13, all modulo 200.
+The last token is unchanged.
+These designs satisfy the locality, disjointness and late-position requirements for~\eqref{eq:scaled}.
+There is no classification assumption in this step.
+With $\mu=2$, the bound on $D_N=\|\delta h_N^{(2)}\|_2$ is $U_N=16\theta_2 e^{2\Delta}/N^2$.
+The factor $8$ in~\eqref{eq:pc-bound} requires the additional margin reduction.
+
+\begin{table}[htbp]
+\centering
+\caption{Random SwiGLU decoders. Each row summarizes eight paired seeds. The final column divides the coordinate recurrence bound by the median observation.}
+\label{tab:swiglu}
+\begin{tabular}{@{}rrrrr@{}}
+\toprule
+$N$ & Median $D_N$ & Maximum $D_N$ & $U_N$ & $U_N/\operatorname{median}(D_N)$\\
+\midrule
+\searchrows{swiglu_rows}
+\end{tabular}
+\end{table}
+
+The endpoint slope uses $\log(\operatorname{median}(D_{1024})/\operatorname{median}(D_{64}))/\log 16$.
+It describes the sampled networks only.
+Run \path{python3 icml2027/swiglu_checks.py} with NumPy (tested with 2.3.5) from the project root.
+The script exhausts the small classification task, checks the random designs against the archived measurements, and writes the observations and table.
+The random forward passes use float64 with a $10^{-12}$ tolerance for state radii. They have no interval certificate.
+
+\clearpage
+\subsection{Where the margin bound loses precision}
+\label{app:margin-gap}
+
+\paragraph{Effect of summing over all visible keys.}
+To isolate the change in the bound, keep the same derivative estimates (D1)--(D6), budgets and MLP update.
+A coarser calculation isolates the query row inside the key sums, rounds up the local coefficients and uses $10K\mathcal E^2$ outside $U$ and $13KO\mathcal E$ inside $U$.
+These are valid relaxations of $B_0,B_1$ since $D\le\mathcal E^2$, $P\le\mathcal E\le2O$.
+After normalization, the two differences between the coarse and regrouped terms are
+\[
+ 10K(p+O)^2-F=K(6p^2+16pO+19O^2/2),\qquad
+ 13KO(p+O)-F'=K(17Op/2+9O^2).
+\]
+Both are nonnegative. Monotonicity of the updates propagates this ordering through any number of layers.
+The first coordinate stays fixed across the two calculations. Neither mixed coordinate increases.
+
+At $N=6$, Lean certifies the following intervals for the right side of~\eqref{eq:pc-bound} using the same budgets:
+\[
+ 28.19637440<U_{\rm coarse}<28.19637445,\qquad
+ 5.76301586<U_{\rm regrouped}<5.76301588.
+\]
+The ratio lies between $4.892$ and $4.893$ for this example.
+The new value rounds to $5.7630$ to nearest. Rounding upward gives the valid bound $\gamma<5.7631$.
+Lean checks all seven coefficient budgets on both layers, the length condition and the exponential remainder using exact real arithmetic.
+
+\paragraph{Remaining gap for the structured decoder.}
+For the structured decoder at $N=6$, the ratio of the coordinate bound to $a_2$ is $2.11\times10^7$.
+With the common budgets it tends to $2.0980\times10^7$ by~\eqref{eq:swiglu-limit}.
+The extra scalar relaxation is absent from both ratios.
+For comparison, replacing $\theta_2$ by the archived layerwise scalar envelope multiplies the random-design bound by another $7.50\times10^5$.
+
+We traced the four inputs of Section~\ref{sec:four-inputs}.
+After layer one, $(P,Q,Q')\approx(7.43\times10^{-4},0,1.95\times10^{-10})$.
+The largest edge norm is $0.707107$.
+At layer two only the final row outside $U$ can differ.
+The following successive substitutions diagnose this witness. The ratios depend on their order. Run \path{icml2027/swiglu_checks.py} to reproduce them.
+\begin{center}
+\small
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Quantity used in the margin estimate & Estimate & Previous / current\\
+\midrule
+\searchrows{gap_rows}
+\bottomrule
+\end{tabular}
+\end{center}
+
+At the final row, the first switch changes the pointer by $\sqrt2 a_1$ in norm.
+The second leaves the query fixed and changes the two swapped value blocks by $1/\sqrt2$ each before projection by $V$.
+Keys are fixed, and the incoming mixed difference is invisible to the query, key and value maps.
+The uniform head is linear. In the first head only (D4) survives, since the second switch leaves all logits unchanged.
+Along the interpolation the logits lie in $[0,g_2]$, so each weight is at most $e^{g_2}/N$. Bounding (D4) by $K\alpha_k$ per unit direction gives $\tilde Q\le 2K a_1 e^{g_2}/N$.
+In fact $\tilde Q=2\sqrt2 z_2$ and $\|\delta h_N^{(2)}\|=2\sqrt2 a_2$.
+The readout therefore costs only a factor $\sqrt2$.
+This diagnostic uses the block structure of this decoder and gives no tighter universal bound.

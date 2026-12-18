@@ -1,0 +1,123 @@
+\section{Derivative Bounds for a Causal Attention Head}
+\label{app:head}
+
+\subsection{Independent query and key variables}
+
+Fix a row $j$ and sum only over $k\le j$.
+First let the query $q$ vary independently of the visible states $x_k$.
+Use $\mathcal B$ for the logit form to distinguish it from the edge $B$ of Section~\ref{sec:four-inputs}.
+Write
+\[
+ \alpha_k=\frac{\exp\mathcal B(q,x_k)}
+ {\sum_{m\le j}\exp\mathcal B(q,x_m)},\quad
+ o=\sum_k\alpha_k Vx_k .
+\]
+These maps are smooth because the denominator is positive.
+Set $d_k=Vx_k-o$, $\lambda(w)=\mathcal B(q,w)$, $g_k=\mathcal B(v,x_k)$, $\bar g=\sum_k\alpha_k g_k$, and $b_k=g_k-\bar g$.
+Primes on $g_k,\bar g,b_k$ replace $v$ by $v'$.
+For query direction $v$ and key direction $w$ at index $m$, the quotient rule gives
+\[
+ \partial_q\alpha_k[v]=\alpha_k b_k,\qquad
+ \partial_m\alpha_k[w]=
+ \alpha_k(\mathbf 1_{k=m}-\alpha_m)\lambda(w).
+\]
+Here $\partial_m$ acts on both the key and the value through $x_m$.
+Set $U_k(w)=Vw+d_k\lambda(w)$.
+Using $\sum_k\alpha_k d_k=0$ gives
+\begin{align}
+ \partial_q o[v]&=\sum_k\alpha_k d_k g_k,\tag{D1}\\
+ \partial_k o[w]&=\alpha_k U_k(w).\tag{D2}
+\end{align}
+Differentiating (D1) in $v'$ and centering the two scalar factors gives
+\begin{equation*}
+ \partial^2_{qq}o[v,v']=\sum_k\alpha_k d_k b_k b'_k .
+ \tag{D3}
+\end{equation*}
+Differentiating (D2) in $v$ gives
+\begin{equation*}
+\begin{aligned}
+ \partial_q(\partial_k o[w])[v]
+ &=\alpha_k b_k U_k(w)\\
+ &\quad-\alpha_k\partial_q o[v]\lambda(w)\\
+ &\quad+\alpha_k d_k\mathcal B(v,w).
+\end{aligned}\tag{D4}
+\end{equation*}
+The reversed block agrees by symmetry of the second derivative.
+For the remaining derivatives use
+$\partial_m d_k[w']=\mathbf 1_{m=k}Vw'-\alpha_m U_m(w')$.
+Writing $J=\lambda(w')Vw+\lambda(w)Vw'$ gives
+\begin{equation*}
+\begin{aligned}
+ \partial_k(\partial_k o[w])[w']
+ &=\alpha_k(1-\alpha_k)J\\
+ &\quad+\alpha_k(1-2\alpha_k)d_k
+        \lambda(w)\lambda(w').
+\end{aligned}\tag{D5}
+\end{equation*}
+For $m\ne k$ the result is
+\begin{equation*}
+\begin{aligned}
+ \partial_m(\partial_k o[w])[w']
+ &=-\alpha_k\alpha_m\bigl(J\\
+ &\quad+(d_k+d_m)\lambda(w)\lambda(w')\bigr).
+\end{aligned}\tag{D6}
+\end{equation*}
+
+Assume $\|q\|,\|x_k\|\le\rho$ and directions of norm at most one.
+Then $\|d_k\|\le2R\rho$, $|g_k|,|\lambda(w)|\le\beta\rho$,
+$|b_k|\le2\beta\rho$ and $\|U_k(w)\|\le Rc$.
+With $c=1+2\beta\rho^2$, $K=4R\beta\rho c$ and $K'=2Rc$, the triangle inequality gives the following operator bounds.
+\[
+\begin{array}{c|l}
+ \text{Block}&\text{Upper bound}\\ \hline
+ \mathrm{D1}&2R\beta\rho^2\\
+ \mathrm{D2}&Rc\alpha_k\\
+ \mathrm{D3}&8R\beta^2\rho^3\le K\\
+ \mathrm{D4}&2R\beta\rho(c+1+\beta\rho^2)\alpha_k\le K\alpha_k\\
+ \mathrm{D5}&2R\beta\rho(1+\beta\rho^2)\alpha_k\le K\alpha_k/2\\
+ \mathrm{D6}&2R\beta\rho c\alpha_k\alpha_m=K\alpha_k\alpha_m/2
+\end{array}
+\]
+For (D5) we used $|1-2\alpha_k|\le1$.
+For general directions multiply each bound by the norms of its direction arguments.
+
+\subsection{The query is also a key}
+
+Now set $q=x_j$ to obtain $F_j$.
+For a state perturbation $e$, (D1) and (D2) yield
+\begin{equation}\label{eq:head-G}
+ \|DF_j[e]\|\le 2R\beta\rho^2\|e_j\|
+                +Rc\sum_k\alpha_k\|e_k\|.
+\end{equation}
+Keep the query and key derivatives separate until after summation.
+For full-array perturbations $v,w$, put
+\[
+ m_v=\sum_{k\le j}\alpha_k\|v_k\|,\qquad
+ d_{vw}=\sum_{k\le j}\alpha_k\|v_k\|\|w_k\|,
+\]
+and define $m_w$ likewise. These sums include key $j$.
+The chain rule gives one query--query term (D3), both orders of the query--key terms (D4), and the equal- and distinct-key terms (D5) and (D6).
+The sum of the nonnegative bounds for (D6) only increases if we add the diagonal. Keeping both factors of $1/2$ gives
+\begin{equation}\label{eq:head-H}
+\begin{aligned}
+ \|D^2F_j[v,w]\|\le K\bigl(&\|v_j\|\|w_j\|+\|v_j\|m_w\\
+ &+\|w_j\|m_v+(d_{vw}+m_vm_w)/2\bigr).
+\end{aligned}
+\end{equation}
+
+\subsection{Bounds inside and outside the edited rows}
+
+Use the notation of Section~\ref{sec:four-inputs} at a late row.
+All sums still refer to the visible prefix, so any group contributes at most its full cardinality times $\bar\alpha$ in weight.
+Since $2R\beta\rho^2\le Rc=K'/2$, \eqref{eq:head-G} applied to a single edge outside its group gives at most $K'\mathcal E$.
+For the mixed increment,
+$\sum_k\alpha_k\|r_k\|\le Q+2aQ'$.
+Thus the gradient term outside $U$ is at most
+$Rc(2Q+2aQ')=K'(Q+aQ')$.
+Inside $U$ it is at most
+$Rc(Q'+Q+2aQ')\le 2K'Q'+K'Q$ since $a\le1$.
+
+Apply~\eqref{eq:head-H} with $v=A,w=C_u$.
+Both weighted means are at most $\mathcal E$, and~\eqref{eq:weighted-product} gives $d_{vw}\le D$.
+Outside $U$ both local norms are at most $P$, giving $B_0$.
+Inside $U$ both are at most $O$ and their product is at most $OP$ by disjointness, giving $B_1$.

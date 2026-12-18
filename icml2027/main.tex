@@ -1,0 +1,50 @@
+\documentclass{article}
+\usepackage[T1]{fontenc}
+\PassOptionsToPackage{preprint}{icml2027}
+\usepackage{microtype,graphicx,booktabs,xurl,hyperref,icml2027,amsmath,amssymb}
+\usepackage{amsthm}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\icmltitlerunning{Sharp Margins for Two-Hop Pointer Chasing}
+\begin{document}
+\twocolumn[
+\icmltitle{Sharp Margins for Two-Hop Pointer Chasing in Softmax Transformers}
+\begin{icmlauthorlist}
+\icmlauthor{Tatiana Zobnina}{ind}
+\end{icmlauthorlist}
+\icmlaffiliation{ind}{Independent Researcher, Yekaterinburg, Russia}
+\icmlcorrespondingauthor{Tatiana Zobnina}{tanya.zobnina@gmail.com}
+\vskip 0.3in
+]
+\printAffiliationsAndNotice{}
+\hypersetup{pdfauthor={Tatiana Zobnina},pdfsubject={Preprint},
+  pdfkeywords={softmax transformers, pointer chasing, margin bounds, Lean}}
+\input{abstract}
+\input{introduction}
+\input{related_work}
+\input{model_and_main_results}
+\input{four_inputs}
+\input{one_head}
+\input{lipschitz_relu}
+\input{formal_verification}
+\input{numerical_checks}
+\section{Discussion}
+For $t=R/N\le1$, every target that depends on the table at some fixed query has the same Lipschitz optimum $Mt$ on our uniform code. Smooth interpolation also gives every labeling a gap of at least $\min\{Mt/12,M't^2/120\}$ by listing all codes (Appendix~\ref{app:labels}).
+Two-hop lookup has an alternating rectangle that forces a matching smooth upper bound at fixed budgets. Our circuits and normalized cubic compute the answer without enumeration. Theorem~\ref{thm:smooth} shows how the interaction bound survives input-dependent attention across layers.
+For fixed head cap $H\ge1$ and fixed logit budget $\beta\ge0$, the uniform head is admissible. Combining the witnesses in Theorem~\ref{thm:comparison} with the upper bounds in Theorem~\ref{thm:smooth} and Proposition~\ref{prop:optimal} gives the same orders when the one-layer attention parameters may also vary. This deduction allows the widths and MLP sizes used in Theorem~\ref{thm:comparison}.
+
+An exact positive worst-case margin $g$ guarantees a strict win under additive errors smaller than $g/2$ in every output score. On a worst-case input, lowering the winning score and raising its closest competitor by $g/2$ each produces a tie. Connecting this threshold to hardware precision requires a model of internal rounding errors.
+
+The optimal smooth and ReLU constants and the minimum width needed to attain each rate with one head remain open. Our constructions give no guarantee of learning these maps from examples.
+\input{statements}
+\bibliography{references}
+\bibliographystyle{icml2027}
+\clearpage
+\appendix
+\input{head_derivatives}
+\input{lean_declarations}
+\input{search_protocols}
+\input{swiglu_protocol}
+\input{additional_proofs}
+\input{label_geometry}
+\end{document}

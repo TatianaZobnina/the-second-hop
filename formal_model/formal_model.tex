@@ -1,0 +1,1075 @@
+% Формальная модель: норменная сложность извлечения и композиции
+% Компиляция: xelatex formal_model.tex (дважды, для ссылок). В Overleaf: Menu -> Compiler -> XeLaTeX.
+% С pdflatex тоже работает, если установлены кириллические шрифты (T2A, пакет cm-super).
+\documentclass[11pt,a4paper]{article}
+
+\usepackage{iftex}
+\ifXeTeX
+  \usepackage{fontspec}
+  % 1) CMU как системный шрифт; 2) CMU по имени файла из TeX Live (MacTeX: XeTeX не ищет шрифты TeX Live по имени);
+  % 3) DejaVu.
+  \IfFontExistsTF{CMU Serif}{\setmainfont{CMU Serif}\setsansfont{CMU Sans Serif}\setmonofont{CMU Typewriter Text}}%
+    {\IfFontExistsTF{cmunrm.otf}%
+      {\setmainfont{cmunrm.otf}[BoldFont=cmunbx.otf,ItalicFont=cmunti.otf,BoldItalicFont=cmunbi.otf]%
+       \setsansfont{cmunss.otf}[BoldFont=cmunsx.otf,ItalicFont=cmunsi.otf,BoldItalicFont=cmunso.otf]%
+       \setmonofont{cmuntt.otf}[BoldFont=cmuntb.otf,ItalicFont=cmunit.otf,BoldItalicFont=cmuntx.otf]}%
+      {\setmainfont{DejaVu Serif}\setsansfont{DejaVu Sans}\setmonofont{DejaVu Sans Mono}}}
+  \usepackage{polyglossia}
+  \setmainlanguage{russian}\setotherlanguage{english}
+\else
+  \usepackage[T2A]{fontenc}\usepackage[utf8]{inputenc}\usepackage[english,russian]{babel}
+\fi
+
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools,bm}
+\usepackage{booktabs,array,tabularx}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage{url}
+\makeatletter\g@addto@macro\UrlBreaks{\do\_\do\.}\makeatother
+\setlength{\emergencystretch}{3em}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+
+% ---------- ссылки на файлы проекта ----------
+% Абсолютный путь к папке проекта. Если папка переедет (или документ откроет соавтор), поменяйте одну строку.
+% Historical model. Filenames refer to original experiments, some outside this edition.
+\newcommand{\fileref}[2]{\nolinkurl{#2}}
+
+% ---------- обозначения ----------
+\newcommand{\Pcls}{\mathcal{P}}          % параметрический класс
+\newcommand{\Pzero}{\mathcal{P}_0}       % attention-only часть
+\newcommand{\Fcls}{\mathcal{F}}          % функциональный класс
+\newcommand{\Kalph}{\mathcal{K}}
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\Lip}{\operatorname{Lip}}
+\newcommand{\AR}{\mathrm{AR}}
+\newcommand{\PC}{\mathrm{PC2}}
+\newcommand{\istar}{{i^*}}
+\newcommand{\jstar}{{j^*}}
+\newcommand{\Dbar}{\bar\Delta}
+
+% ---------- статусы утверждений ----------
+\newcommand{\proved}{\textcolor{green!45!black}{\textsf{[доказано здесь]}}}
+\newcommand{\sketch}{\textcolor{orange!80!black}{\textsf{[набросок]}}}
+\newcommand{\conj}{\textcolor{red!70!black}{\textsf{[гипотеза]}}}
+\newcommand{\numcheck}{\textcolor{blue!60!black}{\textsf{[проверено численно]}}}
+\newcommand{\provedcheck}{\textcolor{green!45!black}{\textsf{[доказано здесь; нужна внешняя проверка]}}}
+\newcommand{\leanprovedcheck}{\textcolor{green!45!black}{\textsf{[формализовано и проверено Lean; нужна внешняя проверка]}}}
+\newcommand{\abar}{\bar\alpha}
+
+% ---------- окружения ----------
+\theoremstyle{plain}
+% Единая нумерация утверждений, как в исходном документе:
+% Лемма 1, Предложение 2, Предложение 3, Гипотеза 4, Предложение 5, Гипотеза 6, Теорема 7 (леммы 7.1, 7.2, гипотеза 7.3), Гипотеза 8
+\newtheorem{lemma}{Лемма}
+\newtheorem{proposition}[lemma]{Предложение}
+\newtheorem{conjecture}[lemma]{Гипотеза}
+\newtheorem{theorem}[lemma]{Теорема}
+\newtheorem{sublemma}{Лемма}[lemma]
+\newtheorem{subconj}[sublemma]{Гипотеза}
+\newtheorem*{lemmaA}{Лемма A}
+\newtheorem*{lemmaB}{Лемма B}
+\newtheorem*{lemmaC}{Лемма C}
+\newtheorem*{lemmaD}{Лемма D}
+\newtheorem*{corollary}{Следствие}
+\theoremstyle{definition}
+\newtheorem*{definition}{Определение}
+\theoremstyle{remark}
+\newtheorem*{remark}{Замечание}
+
+\newcommand{\done}{\item[$\boxtimes$]}
+\newcommand{\todo}{\item[$\square$]}
+
+\title{Формальная модель:\\ норменная сложность извлечения и композиции\\ в softmax-трансформерах}
+\author{Таня Зобнина}
+\date{Рабочая версия, 5 ноября 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Документ фиксирует модель для темы~1 проекта (Gate~1, 17~ноября). Главный вывод: усиление нужно считать по нормам весов, а не по диапазону логитов. В модели, где ограничен только диапазон логитов, 2-hop стоит столько же, сколько один шаг (предложение~\ref{prop:F-free}), и главная гипотеза там ложна. В параметрическом классе конструкция из четырёх входов сводит нижнюю оценку для 2-hop к оценке смешанной разности (теорема~\ref{thm:2hop}). Утверждения помечаются статусами: \proved, \provedcheck, \leanprovedcheck, \sketch, \conj\ или \numcheck. Основной документ проекта~--- \href{https://claude.ai/artifact/XpH53mxH96ZP6UZpWp6vVy}{<<Пределы soft attention>>}.
+\end{abstract}
+
+\tableofcontents
+
+%======================================================================
+\section{Соглашения и обозначения}
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3.2cm}X@{}}
+\toprule
+Обозначение & Смысл \\
+\midrule
+$n$ & число позиций, среди которых идёт выбор (длина контекста) \\
+$L,\ H,\ d$ & число слоёв, голов в слое, ширина residual stream \\
+$h_i^{(\ell)}\in\R^d$ & состояние позиции $i$ после слоя $\ell$; $h_i^{(0)}=x_i$~--- эмбеддинг токена \\
+$N(i)$ & множество позиций, видимых из $i$: $[n]$ для encoder, $\{j\le i\}$ для decoder \\
+$\norm{\cdot}$ & евклидова норма вектора; для матрицы~--- операторная (спектральная) \\
+$\Delta$ & ширина диапазона логитов в строке: $\max_j s_{ij}-\min_j s_{ij}$ \\
+$\eps_N(\Delta)$ & $\dfrac{e^\Delta}{e^\Delta+N-1}$~--- максимальный вес одной позиции \\[1.2ex]
+$\kappa_N(\Delta)$ & $\dfrac{e^\Delta-1}{e^\Delta+N-1}$~--- максимальная разность весов двух позиций \\[1.2ex]
+$\gamma$ & требуемая маржа на выходе \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Все задачи рассматриваются в худшем случае по входу. Константа масштаба $1/\sqrt d$ в логитах внесена в веса. Эмбеддинги токенов ограничены: $\norm{x_i}\le1$.
+
+%======================================================================
+\section{Архитектура}
+
+Модель~--- стандартный блок с residual, без LayerNorm (LN отложена, см. раздел~\ref{sec:gate1}). Позиционная информация считается частью эмбеддинга $x_i$. Слой $\ell$, голова $h$:
+\begin{equation}
+s^{h}_{ij}=\bigl(W_Q^{h}h_i\bigr)^{\!\top}W_K^{h}h_j,\qquad
+\alpha^{h}_{ij}=\frac{e^{s^{h}_{ij}}}{\sum_{r\in N(i)}e^{s^{h}_{ir}}},\qquad
+a^{h}_i=\sum_{j\in N(i)}\alpha^{h}_{ij}\,W_V^{h}h_j,
+\end{equation}
+\begin{equation}
+u_i=h_i+\sum_{h=1}^{H}W_O^{h}a^{h}_i,\qquad h^{(\ell)}_i=u_i+f_\ell(u_i).
+\end{equation}
+Здесь $f_\ell$~--- MLP (любая функция с ограниченной константой Липшица). Оба residual-пути тождественные и ресурсом не считаются.
+
+\paragraph{Readout.} В позиции ответа $\istar$ для каждого класса $c$ считается оценка $w_c^{\top}h^{(L)}_\istar$, где $\norm{w_c}\le1$. Ответ~--- класс с максимальной оценкой. Ограничение на норму readout нужно, чтобы маржу нельзя было растянуть бесплатно: иначе любая маржа масштабируется до любой величины.
+
+%======================================================================
+\section{Ресурсы: два способа считать усиление}
+
+Для статьи рекомендую параметрический класс $\Pcls$. Функциональный класс $\Fcls$ шире, поэтому нижние оценки в нём сильнее. Но для композиции он не годится: в нём усиление достаётся бесплатно через $W_Q$ (предложение~\ref{prop:F-free}).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{2.6cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Ресурс & Функциональный класс $\Fcls(\Delta,R,M)$ & Параметрический класс $\Pcls(\beta,R,M)$ \\
+\midrule
+Логиты & для любого допустимого входа $\max_j s_{ij}-\min_j s_{ij}\le\Delta_\ell$ & $\norm{(W_Q^h)^{\top}W_K^h}\le\beta_\ell$ \\
+Путь value/output & $\norm{W_O^hW_V^h}\le R_\ell$ & $\norm{W_O^hW_V^h}\le R_\ell$ \\
+MLP & $\Lip(f_\ell)\le M_\ell$, $f_\ell(0)=0$ & $\Lip(f_\ell)\le M_\ell$, $f_\ell(0)=0$ \\
+Что моделирует & масштаб логитов после нормировки (QK-norm, температура) & weight decay, spectral norm, нормы весов \\
+Композиция & усиление переиспользуется (предл.~\ref{prop:F-free}) & каждый шаг платит заново (гипотеза~\ref{conj:P}, теорема~\ref{thm:2hop}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+Условие $f_\ell(0)=0$ даёт рекурсивную оценку норм состояний: $\norm{h_i^{(\ell)}}\le\rho_\ell$, где
+\[
+\rho_0=1,\qquad \rho_\ell\le(1+M_\ell)(1+HR_\ell)\,\rho_{\ell-1}.
+\]
+Отсюда $\Pcls\subset\Fcls$ при $\Delta_\ell=2\beta_\ell\rho^2_{\ell-1}$: любая нижняя оценка для $\Fcls$ переносится на $\Pcls$.
+
+Усиление слоя в логарифмической шкале пока не фиксирую. Рабочий кандидат для $\Pcls$~--- $\log\beta_\ell+\log R_\ell+\log(1+M_\ell)$. Форму нужно вывести из доказательства, а не постулировать.
+
+%======================================================================
+\section{Задачи и критерий успеха}
+
+\paragraph{Associative recall $\AR_n$.} Вход: $n$ токенов-пар $t_j=(\kappa_j,v_j)$ с попарно различными ключами $\kappa_j$ из алфавита $\Kalph$ ($|\Kalph|\ge n$) и значениями $v_j\in[m]$, $m\ge2$. За ними в позиции $\istar=n+1$ стоит токен-запрос с ключом $\kappa_\jstar$. Ответ: $v_\jstar$.
+
+\paragraph{2-hop pointer chasing $\PC_n$.} Вход: $n$ токенов $t_j=(j,\pi(j))$, где $\pi\colon[n]\to[n]$~--- произвольная функция. В позиции $\istar=n+1$ стоит токен-старт $s$. Ответ: $\pi(\pi(s))$. Вариант $k$-hop~--- $\pi^{(k)}(s)$.
+
+Эмбеддинг $E$: токен $\to\R^d$ выбирается свободно, но $\norm{E(t)}\le1$. Ширина $d$ ограничивает, насколько ключи могут быть почти ортогональными.
+
+\begin{definition}[решение с маржой $\gamma$]
+Модель решает задачу с маржой $\gamma>0$, если для каждого допустимого входа $X$ с правильным ответом $c(X)$
+\[
+w_{c(X)}^{\top}h^{(L)}_{\istar}(X)\;-\;\max_{c\neq c(X)}w_c^{\top}h^{(L)}_{\istar}(X)\;\ge\;\gamma .
+\]
+\end{definition}
+
+Цель теории~--- для каждой задачи найти наибольшую достижимую маржу $\gamma^*(n;\text{ресурсы})$ с совпадающими верхней и нижней оценками. Иначе говоря, найти минимальный ресурс, при котором достижима заданная маржа.
+
+%======================================================================
+\section{Базовые леммы}
+
+Все четыре леммы элементарны и доказаны здесь. Это инструменты, а не вклад статьи.
+
+\begin{lemmaA}[веса] \proved\
+Пусть $|N(i)|=N$ и диапазон логитов в строке $i$ не больше $\Delta$. Тогда для всех $j,k\in N(i)$
+\[
+\alpha_{ij}\le\eps_N(\Delta)=\frac{e^{\Delta}}{e^{\Delta}+N-1},\qquad
+|\alpha_{ij}-\alpha_{ik}|\le\kappa_N(\Delta)=\frac{e^{\Delta}-1}{e^{\Delta}+N-1}.
+\]
+\end{lemmaA}
+\begin{proof}
+Разность $(e^{s_j}-e^{s_k})/Z$ максимальна, когда $s_j$ на верхней границе диапазона, а все остальные логиты на нижней. Тогда $Z=e^\Delta+N-1$. Оценка на $\alpha_{ij}$~--- тот же случай.
+\end{proof}
+
+\begin{lemmaB}[замена одного токена] \proved\
+Пусть входы слоя $X$ и $X'$ отличаются только в позиции $j\ne i$, все состояния по норме $\le\rho$, а $\norm{W_OW_V}\le R$. Тогда вклад одной головы в позиции $i$ меняется не более чем на $4R\rho\,\eps_N(\Delta)$.
+\end{lemmaB}
+\begin{proof}
+Пусть $u_r=W_OW_Vh_r$, $\norm{u_r}\le R\rho$. Тогда $a-a'=\sum_r(\alpha_r-\alpha'_r)u_r+\alpha'_j(u_j-u'_j)$. Меняется только логит $j$, поэтому остальные веса масштабируются одним множителем и $\sum_r|\alpha_r-\alpha'_r|=2|\alpha_j-\alpha'_j|\le2\eps$. Получаем $\norm{a-a'}\le2\eps R\rho+\eps\cdot2R\rho$.
+\end{proof}
+
+\begin{lemmaC}[разделение по марже] \proved\
+Если правильные ответы на $X$ и $X'$ различны и модель решает оба входа с маржой $\gamma$, то $\norm{h_\istar(X)-h_\istar(X')}\ge\gamma$.
+\end{lemmaC}
+\begin{proof}
+Сложим два неравенства маржи для классов $c=c(X)$ и $c'=c(X')$: $(w_c-w_{c'})^{\top}(h-h')\ge2\gamma$. Поскольку $\norm{w_c-w_{c'}}\le2$, получаем $\norm{h-h'}\ge\gamma$.
+\end{proof}
+
+\begin{lemmaD}[блок с residual] \proved\
+$\norm{h_i^{(\ell)}(X)-h_i^{(\ell)}(X')}\le(1+M_\ell)\,\norm{u_i(X)-u_i(X')}$.
+\end{lemmaD}
+\begin{proof}
+Следует из $h=u+f(u)$ и $\Lip(f)\le M$.
+\end{proof}
+
+%======================================================================
+\section{Одно извлечение}
+
+Для одного слоя в широком режиме ($d$ не меньше числа ключей) нижняя и верхняя оценки совпадают до константы при $\Delta\ge\ln2$. Ниже $N=n+1$~--- число позиций, видимых из позиции запроса.
+
+\begin{lemma}[необходимое условие]\label{lem:1hop} \proved\
+Если однослойная модель из $\Fcls(\Delta,R,M)$ с $H$ головами решает $\AR_n$ с маржой $\gamma$, то
+\[
+\gamma\;\le\;4HR(1+M)\,\eps_N(\Delta)\;=\;4HR(1+M)\,\frac{e^{\Delta}}{e^{\Delta}+n}.
+\]
+\end{lemma}
+\begin{proof}
+Возьмём $X$ и $X'$, отличающиеся только значением в целевой позиции $\jstar$. Ответы различны. Токен запроса тот же, поэтому residual-слагаемое не меняется. По лемме~B ($\rho=1$) сумма вкладов голов меняется не более чем на $4HR\eps_N$. По лемме~D $\norm{h-h'}\le4HR(1+M)\eps_N$, а по лемме~C $\norm{h-h'}\ge\gamma$.
+\end{proof}
+
+\begin{proposition}[конструкция контраста]\label{prop:contrast} \proved, константы проверить.
+Пусть $d\ge2|\Kalph|+m$. Тогда один слой с двумя головами, $M=0$ и диапазоном логитов $\Delta$ решает $\AR_n$ с маржой $\gamma\ge c_0R\,\kappa_N(\Delta)$, где $c_0$~--- абсолютная константа (ожидается $c_0=1/\sqrt2$).
+\end{proposition}
+\begin{proof}[Конструкция]
+Эмбеддинг токена-пары~--- $(e_\kappa\oplus0\oplus e_v)/\sqrt2$, токена-запроса~--- $0\oplus e_\kappa\oplus0$: ключ запроса лежит в отдельном подпространстве, чтобы позиция запроса не совпадала сама с собой. Избирательная голова даёт логит $\Delta$ цели и $0$ остальным. Равномерная голова даёт всем логит $0$. Обе читают код значения $u_r$. С выходными матрицами $W$ и $-\lambda W$, где $\lambda=N/(e^\Delta+N-1)\le1$, вклады дистракторов сокращаются точно:
+\[
+\sum_r\alpha^{\mathrm{sel}}_ru_r-\lambda\,\frac1N\sum_ru_r
+=\Bigl(\eps_N(\Delta)-\frac{1}{e^{\Delta}+N-1}\Bigr)u_\jstar=\kappa_N(\Delta)\,u_\jstar .
+\]
+Выход~--- точно $\kappa_N(\Delta)\,u_\jstar$, без шума от дистракторов. Readout $w_c=e_c$ по подпространству значений даёт маржу $\kappa_N(\Delta)\norm{u_\jstar}$. Линейный MLP $f(u)=M\,Pu$ на подпространстве значений умножает маржу на $1+M$; $H/2$ пар голов~--- на $H/2$.
+\end{proof}
+
+\begin{corollary}[точная граница, широкий режим]
+При $\Delta\ge\ln2$, чётном $H\ge2$ и $d\ge2|\Kalph|+m$
+\[
+\gamma^*(n)\;=\;\Theta\Bigl(HR(1+M)\cdot\min\bigl(1,\;e^{\Delta}/n\bigr)\Bigr).
+\]
+\end{corollary}
+
+Головы, норма выхода и MLP входят мультипликативно и взаимозаменяемы, диапазон логитов~--- экспоненциально. Это точная форма <<усиления>>, которая в первой версии плана была постулирована.
+
+\paragraph{Открыто.}
+\begin{itemize}[leftmargin=*]
+\item \emph{Малые $\Delta$.} В лемме~\ref{lem:1hop} стоит $e^\Delta$, в конструкции $e^\Delta-1\approx\Delta$, и при $\Delta\to0$ разрыв равен $1/\Delta$. Закрыть через аргумент <<обмена значений>> между целью и дистрактором: он даёт множитель $\kappa$ вместо $\eps$, но требует аккуратности, если логиты зависят от значения.
+\item \emph{Узкий режим $d\ll n$.} Точное сокращение дистракторов теряется. Эксперимент E1b даёт эмпирическую границу $e^{\Delta/2}d_k\approx n$ для случайных ключей. Это единственное место, где ширина вообще входит в ответ: нижняя оценка от $d$ не зависит.
+\end{itemize}
+
+%======================================================================
+\section{Композиция 2-hop}
+
+Ответ на вопрос рецензента <<переиспользуется ли усиление>> зависит от учёта ресурсов. В $\Fcls$~--- да, и это доказано конструкцией. В $\Pcls$ ожидается <<нет>>; это главная гипотеза проекта. Для attention-only моделей её доказывает теорема~\ref{thm:2hop}; для гладких MLP доказана теорема~\ref{thm:smoothmlp}, а предложение~\ref{prop:lipmlp} показывает, почему одной липшицевости недостаточно. Открыты общий количественный результат для всего класса $\Pcls$ и улучшение худшей экспоненциальной константы.
+
+\subsection{В $\Fcls$ усиление бесплатно}
+
+\begin{proposition}\label{prop:F-free} \proved\ конструкцией, \numcheck.
+При $\Delta>0$ в достаточно большой ширине существует двухслойная модель из $\Fcls$ с $H=2$, $M=0$ и диапазоном логитов $\Delta$ в обоих слоях, решающая $\PC_n$ с маржой не меньше $c_0R\,\kappa_N(\Delta)$, где $c_0>0$~--- абсолютная константа. При $\Delta\ge\ln2$ это того же порядка, что одно извлечение; при малых $\Delta$ сопоставление верхней и нижней оценок остаётся открытым.
+\end{proposition}
+\begin{proof}[Конструкция]
+Слой~1 по предложению~\ref{prop:contrast} пишет в отдельный блок каждой позиции точный код $\kappa_N(\Delta)e_{\pi(j)}$. В слое~2 $W_Q$ умножает этот блок на $\Delta/\kappa_N(\Delta)$, а $W_K$ читает код ключа $e_j$: для каждой query-строки логит равен $\Delta$ на ключе $j=\pi(i)$ и $0$ на остальных. Поэтому range bound выполняется во всех строках, не только в позиции ответа. Вторая пара голов извлекает $\pi(\pi(s))$ и даёт маржу $c_0R\kappa_N(\Delta)$. Усиление оплачивается нормой $W_Q$ (порядка $n\Delta/e^\Delta$ при широком режиме), которая в $\Fcls$ не ограничена.
+\end{proof}
+
+\begin{center}
+\begin{tabular}{@{}rrccc@{}}
+\toprule
+$n$ & $\Delta$ & маржа 2-hop & $\kappa$ (один шаг) & $\kappa^2$ \\
+\midrule
+256 & 1 & $6{,}7\cdot10^{-3}$ & $6{,}7\cdot10^{-3}$ & $4{,}5\cdot10^{-5}$ \\
+256 & 3 & $6{,}9\cdot10^{-2}$ & $6{,}9\cdot10^{-2}$ & $4{,}8\cdot10^{-3}$ \\
+4096 & 1 & $4{,}2\cdot10^{-4}$ & $4{,}2\cdot10^{-4}$ & $1{,}8\cdot10^{-7}$ \\
+4096 & 3 & $4{,}6\cdot10^{-3}$ & $4{,}6\cdot10^{-3}$ & $2{,}2\cdot10^{-5}$ \\
+\bottomrule
+\end{tabular}
+
+\smallskip
+{\small Численная проверка предложения~\ref{prop:F-free}: 50 случайных $\pi$ на строку, точность 100\% везде.}
+\end{center}
+
+Следствие: гипотеза <<2-hop стоит $2\log n$>> в $\Fcls$ ложна, и модель с ограничением только на логиты для статьи не годится.
+
+\subsection{Гипотеза для $\Pcls$}
+
+\begin{conjecture}[каждый шаг платит заново]\label{conj:P} \conj\
+Для двухслойной модели из $\Pcls$, решающей $\PC_n$ с маржой $\gamma$,
+\[
+\sum_{\ell=1}^{2}\Bigl[\log\bigl(HR_\ell(1+M_\ell)\bigr)+\log^{+}\beta_\ell\Bigr]\;\ge\;2\log n\;-\;O\bigl(\Delta_{\max}+\log(1/\gamma)\bigr).
+\]
+\end{conjecture}
+
+\emph{Уточнение (5 ноября).} В такой форме, где MLP учитывается только через липшицевость $M_\ell$, гипотеза неверна: предложение~\ref{prop:lipmlp} ниже даёт маржу порядка $1/n$ при $O(1)$ нормах, если ширина MLP не ограничена. Гипотезу нужно формулировать для attention-only моделей (теорема~\ref{thm:2hop}) или для MLP с ограниченной кривизной (теорема~\ref{thm:smoothmlp}).
+
+В конструкции предложения~\ref{prop:F-free} именно так и получается: $\log\beta_2\approx\log n$ идёт на восстановление сигнала первого шага, ещё $\approx\log n$~--- на маржу второго. Усилить сигнал через $M_1$ вместо $\beta_2$~--- та же сумма.
+
+Почему это трудно: леммы B--D оценивают влияние одного токена, а у каждого токена есть путь к выходу через одно извлечение, поэтому такой аргумент даёт лишь $\log n$. Нужен аргумент о том, что первый шаг должен создать представление $\pi(s)$ с достаточной <<резкостью>>, чтобы второй шаг мог по нему выбирать. Путь к такому аргументу~--- теорема~\ref{thm:2hop}: конструкция из четырёх входов сводит задачу к оценке смешанной разности.
+
+\subsection{Теорема 7: маржа 2-hop в attention-only $\Pcls$}
+
+Класс $\Pzero$~--- attention-only модели из $\Pcls$ ($M=0$) с $L$ слоями и $H$ головами, encoder или decoder. Для групп позиций $S,T$, не содержащих позицию запроса, через $X^S$ обозначим вход, в котором токены на позициях $S$ заменены. Смешанная разность:
+\[
+D_SD_T\,h(X)\;=\;h(X)-h(X^{S})-h(X^{T})+h(X^{S\cup T}).
+\]
+
+\setcounter{lemma}{6}
+\begin{theorem}[2-hop в $\Pzero$: маржа $O(1/N^2)$]\label{thm:2hop} \leanprovedcheck
+Конструкция входов и лемма~\ref{lem:onehead} \proved; лемма~\ref{lem:propag} \leanprovedcheck.
+Пусть модель из $\Pzero$ с $L$ слоями и $H$ головами решает $\PC_n$ с маржой $\gamma$, $N=n+1$~--- длина входа, $\Delta_{\max}$~--- из леммы~\ref{lem:propag}, $\theta_L$~--- из рекуррентности~\eqref{eq:rec} (явная оценка и рост по глубине~--- в следствии после леммы~\ref{lem:propag}), $n\ge5$ и $N\ge4e^{\Delta_{\max}}$. Тогда
+\[
+\gamma\;\le\;\tfrac12\min_{\text{четвёрки}}\norm{D_SD_T\,h_\istar}\;\le\;\frac{C_L}{N^2},\qquad C_L=8\,\theta_L\,e^{2\Delta_{\max}} .
+\]
+В decoder позиции $s,t_1,t_2$ конструкции берутся из второй половины входа, $[N/2,n]$; при $n\ge5$ там не меньше трёх позиций. В encoder это условие не нужно, и $C_L$ меньше в четыре раза.
+\end{theorem}
+
+\paragraph{Конструкция из четырёх входов (\proved).} Возьмём различные позиции $s,t_1,t_2$ и различные значения $c_1,c_3$; остальная часть $\pi$ фиксирована.
+
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Вход & $\pi(s)$ & $\pi(t_1)$ & $\pi(t_2)$ & Ответ \\
+\midrule
+$X$  & $t_1$ & $c_1$ & $c_3$ & $c_1$ \\
+$X'$ & $t_1$ & $c_3$ & $c_1$ & $c_3$ \\
+$Y$  & $t_2$ & $c_1$ & $c_3$ & $c_3$ \\
+$Y'$ & $t_2$ & $c_3$ & $c_1$ & $c_1$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Пусть $w=w_{c_1}-w_{c_3}$, $\norm w\le2$. Четыре условия маржи дают $w^{\top}h(X)\ge\gamma$, $w^{\top}h(X')\le-\gamma$, $w^{\top}h(Y)\le-\gamma$, $w^{\top}h(Y')\ge\gamma$. Складывая с нужными знаками,
+\[
+4\gamma\;\le\;w^{\top}\bigl[h(X)-h(X')-h(Y)+h(Y')\bigr]\;=\;w^{\top}D_SD_T\,h_\istar(X)\;\le\;2\norm{D_SD_T\,h_\istar(X)},
+\]
+где $S=\{s\}$ (<<куда указывает $s$>>), $T=\{t_1,t_2\}$ (<<какие значения стоят в $t_1,t_2$>>). Все эффекты первого порядка~--- зависимость только от $s$ или только от $T$~--- сокращаются точно. Поэтому аргумент не упирается в <<неизбирательное>> влияние порядка $1/n$, о которое ломаются леммы B--D. Конструкция верна для любой модели; отсюда $\gamma\le\frac12\min\norm{D_SD_Th}$ по всем таким четвёркам.
+
+\begin{sublemma}[одна голова]\label{lem:onehead} \proved\
+Пусть запрос фиксирован, состояния по норме $\le\rho$, $\norm{W_OW_V}\le R$, видимых позиций $N$. Пусть $\Dbar$~--- диапазон логитов по объединению четырёх входов (в $\Pzero$ все логиты по модулю не больше $\beta\rho^2$, поэтому $\Dbar\le2\beta\rho^2$; в $\Fcls$ с диапазоном $\Delta$ на каждом входе $\Dbar\le2\Delta$, так как позиции вне $S\cup T$ у входов общие, и тогда $e^{2\Dbar}\le e^{4\Delta}$). Тогда для непересекающихся $S,T$, не содержащих запрос,
+\[
+\norm{D_SD_T\,o}\;\le\;\frac{6\,|S|\,|T|\,R\,\rho\,e^{2\Dbar}}{N^{2}} .
+\]
+\end{sublemma}
+\begin{proof}
+Выход головы $o=\mathbf N/Z$, где $\mathbf N=\sum_je^{\ell_j}u_j$ и $Z=\sum_je^{\ell_j}$ аддитивны по позициям. Поэтому четыре точки $(\mathbf N,Z)$ образуют точный параллелограмм:
+\[
+D_SD_T\,o=\int_0^1\!\!\int_0^1 a^{\top}\nabla^2f(p-ta-ub)\,b\;dt\,du,\qquad f(\mathbf N,Z)=\mathbf N/Z,
+\]
+где $a$~--- изменение $(\mathbf N,Z)$ от $S$, $b$~--- от $T$. Сдвинем логиты на общую константу так, что их минимум по четырём входам равен нулю. Тогда все веса $e^{\ell_j}\in[1,e^{\Dbar}]$, $Z\ge N$ во всех точках параллелограмма и $\norm{\mathbf N}/Z\le R\rho$ (интерполяция сохраняет это неравенство). Вторые производные: $\partial^2f/\partial\mathbf N\partial Z=-1/Z^2$, $\partial^2f/\partial Z^2=2\mathbf N/Z^3$, $\partial^2f/\partial\mathbf N^2=0$. Изменения: $\norm{\Delta\mathbf N_S}\le2|S|e^{\Dbar}R\rho$, $|\Delta Z_S|\le|S|(e^{\Dbar}-1)$, так же для $T$. Подстановка даёт $(4+2)\,|S||T|R\rho\,e^{2\Dbar}/N^2$.
+\end{proof}
+
+\begin{sublemma}[распространение по слоям]\label{lem:propag} \leanprovedcheck\
+Модель из $\Pzero$: $L$ слоёв по $H$ голов; в слое $\ell$ у каждой головы $\norm{B}\le\beta_\ell$, где $B=W_Q^{\top}W_K$, и $\norm{V}\le R_\ell$, где $V=W_OW_V$. Эмбеддинги по норме $\le\rho_0$, $\rho_\ell=(1+HR_\ell)\rho_{\ell-1}$. Группы $S,T$ не пересекаются и не содержат $\istar$, $\mu=\max(|S|,|T|)$; в decoder $\min(S\cup T)\ge N/2$. Обозначим
+\[
+\Delta_\ell=2\beta_\ell\rho_{\ell-1}^2,\qquad\Delta_{\max}=\max_\ell\Delta_\ell,\qquad\abar=\frac{2e^{\Delta_{\max}}}{N}\quad(\text{в encoder }\abar=e^{\Delta_{\max}}/N),
+\]
+и пусть $\mu\abar\le1$. Тогда
+\[
+\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;\theta_L\,\mu^2\abar^{2}\;=\;\frac{4\,\theta_L\,\mu^2\,e^{2\Delta_{\max}}}{N^2}.
+\]
+Здесь $\theta_L$ задаётся рекуррентностью~\eqref{eq:rec}. При фиксированных $H,L$ она полиномиальна по $\beta_\ell,R_\ell,\rho_\ell$ и не зависит от $N$; от $\Delta$ экспоненциально зависит только множитель $e^{2\Delta_{\max}}$.
+\end{sublemma}
+
+Рекуррентность. Пусть $c_\ell=1+2\beta_\ell\rho_{\ell-1}^2$, $K_\ell=4R_\ell\beta_\ell\rho_{\ell-1}c_\ell$, $K'_\ell=2R_\ell c_\ell$, $O_\ell=2\rho_\ell$, $p_0=p'_0=\theta_0=0$ и
+\begin{equation}\label{eq:rec}
+\begin{aligned}
+p_\ell&=(1+HK'_\ell)\,p_{\ell-1}+HK'_\ell\,O_{\ell-1},\\
+p'_\ell&=(1+2HK'_\ell)\,p'_{\ell-1}+HK'_\ell\,\theta_{\ell-1}+13HK_\ell\,O_{\ell-1}(p_{\ell-1}+O_{\ell-1}),\\
+\theta_\ell&=(1+HK'_\ell)\,\theta_{\ell-1}+HK'_\ell\,p'_{\ell-1}+10HK_\ell\,(p_{\ell-1}+O_{\ell-1})^2 .
+\end{aligned}
+\end{equation}
+Например, $\theta_1=40HK_1\rho_0^2$.
+
+\begin{proof}
+Фиксируем слой $\ell$ и опускаем индекс $\ell$ у $\beta,R,c,K,K'$; $\rho=\rho_{\ell-1}$, $O=O_{\ell-1}$. Четыре входа: $X^{00}=X$, $X^{10}=X^S$, $X^{01}=X^T$, $X^{11}=X^{S\cup T}$; их состояния после слоя $\ell$ в позиции $j$~--- $h^{ab}_j$.
+
+\paragraph{Шаг 0: где вычисляются производные.}
+Из residual $\norm{h^{(\ell)}_j}\le\norm{h^{(\ell-1)}_j}+\sum_h\norm{o^h_j}\le(1+HR)\rho_{\ell-1}$, так что все состояния всех четырёх входов после слоя $\ell$ лежат в шаре радиуса $\rho_\ell$. Производные слоя ниже вычисляются только в выпуклых комбинациях четырёх наборов состояний (шаг~2), а они тоже лежат в шаре радиуса $\rho$. В таких точках все логиты по модулю не больше $\beta\rho^2$, поэтому вес любой позиции $\alpha_{jk}\le e^{\Delta_\ell}/|N(j)|$.
+
+Маска decoder. Состояние $h_j$ зависит только от токенов на позициях $\le j$. При $j<\min(S\cup T)$ четыре входа дают одно и то же состояние, и все разности в позиции $j$ равны нулю на всех слоях. При $j\ge\min(S\cup T)\ge N/2$ имеем $|N(j)|\ge N/2$ и $\alpha_{jk}\le\abar$; в encoder $|N(j)|=N$. Итак, во всех позициях, где разности ненулевые, вес одной позиции не больше $\abar$, а сумма весов равна~1.
+
+\paragraph{Шаг 1: производные одной головы.}
+Фиксируем голову и позицию $j$. Запрос $q$ и состояния $x_k$, $k\in N(j)$, считаем отдельными переменными; собственное состояние $x_j$ входит и как запрос, и как ключ-значение. Обозначим $\ell_k=q^{\top}Bx_k$, $u_k=Vx_k$, $o=\sum_k\alpha_ku_k$, $\lambda(w)=q^{\top}Bw$, $g_k=v^{\top}Bx_k$, $\bar g=\sum_k\alpha_kg_k$ (и $g'_k$ для $v'$). Используем $\partial\alpha_k/\partial\ell_m=\alpha_k(\delta_{km}-\alpha_m)$, $\sum_k\alpha_k(u_k-o)=0$, $\norm{u_k-o}\le2R\rho$, $|g_k|\le\beta\rho$, $|\lambda(w)|\le\beta\rho$ при единичных $v,v',w,w'$. Прямое дифференцирование даёт:
+\begin{itemize}[leftmargin=3.2em]
+\item[(D1)] $\partial_qo[v]=\sum_k\alpha_k(u_k-o)\,g_k$;\quad $\norm{\cdot}\le2R\beta\rho^2$.
+\item[(D2)] $\partial_{x_k}o[w]=\alpha_k\bigl(Vw+(u_k-o)\lambda(w)\bigr)$;\quad $\norm{\cdot}\le Rc\,\alpha_k$.
+\item[(D3)] $\partial^2_qo[v,v']=\sum_k\alpha_k(u_k-o)(g_k-\bar g)(g'_k-\bar g')$;\quad $\norm{\cdot}\le8R\beta^2\rho^3=K\cdot2\beta\rho^2/c\le K$.
+\item[(D4)] $\partial_q\partial_{x_k}o[v,w]=\alpha_k(g_k-\bar g)\bigl(Vw+(u_k-o)\lambda(w)\bigr)-\alpha_k\,\partial_qo[v]\,\lambda(w)+\alpha_k(u_k-o)\,v^{\top}Bw$;\quad $\norm{\cdot}\le2R\beta\rho\,(c+1+\beta\rho^2)\,\alpha_k\le K\alpha_k$.
+\item[(D5)] $\partial^2_{x_k}o[w,w']=\alpha_k(1-\alpha_k)\bigl(\lambda(w')Vw+\lambda(w)Vw'\bigr)+\alpha_k(1-2\alpha_k)(u_k-o)\lambda(w)\lambda(w')$;\quad $\norm{\cdot}\le2R\beta\rho(1+\beta\rho^2)\,\alpha_k\le\frac K2\alpha_k$.
+\item[(D6)] при $k\ne m$: $\partial_{x_k}\partial_{x_m}o[w,w']=-\alpha_k\alpha_m\bigl(\lambda(w')Vw+\lambda(w)Vw'+(u_k+u_m-2o)\lambda(w)\lambda(w')\bigr)$;\quad $\norm{\cdot}\le2R\beta\rho\,c\,\alpha_k\alpha_m=\frac K2\alpha_k\alpha_m$.
+\end{itemize}
+Блок <<запрос--запрос>> (D3) порядка~1, блок <<запрос--позиция>> (D4)~--- порядка веса позиции, диагональный блок позиции (D5)~--- тоже, перекрёстный блок двух позиций (D6)~--- порядка произведения весов. Для полной переменной $x_j$ (запрос и собственный ключ сразу) блоки складываются: $\norm{\partial^2_{x_j}o}\le K+2K\alpha_j+\frac K2\alpha_j\le4K$, $\norm{\partial_{x_j}\partial_{x_k}o}\le K\alpha_k+\frac K2\alpha_j\alpha_k\le2K\alpha_k$ при $k\ne j$, $\norm{\partial_{x_j}o}\le2R\beta\rho^2+Rc\,\alpha_j$. Для возмущений $a=(a_k)$, $b=(b_k)$, $e=(e_k)$ по позициям получаем
+\begin{align*}
+&\text{(G)}\quad\norm{\nabla o_j[e]}\le2R\beta\rho^2\norm{e_j}+Rc\textstyle\sum_{k\in N(j)}\alpha_k\norm{e_k},\\
+&\text{(H)}\quad\norm{\nabla^2o_j[a,b]}\le K\Bigl(4\norm{a_j}\norm{b_j}+2\norm{a_j}\sigma_b+2\norm{b_j}\sigma_a+\textstyle\sum_{k\ne j}\alpha_k\norm{a_k}\norm{b_k}+\sigma_a\sigma_b\Bigr).
+\end{align*}
+Здесь $\sigma_a=\sum_{k\ne j}\alpha_k\norm{a_k}$, $\sigma_b$~--- так же. Заметим $2R\beta\rho^2+Rc\le K'$.
+
+\paragraph{Шаг 2: тождество для четырёх точек.}
+Пусть $G$ дважды гладкое, $x^{ab}$~--- четыре точки, $A=x^{10}-x^{00}$, $B=x^{01}-x^{00}$, $B'=x^{11}-x^{10}$, $r=x^{11}-x^{10}-x^{01}+x^{00}=B'-B$. Тогда
+\begin{equation}\label{eq:four}
+D_SD_T\,G=\int_0^1\nabla G(y_u)[r]\,du+\int_0^1\!\!\int_0^1\nabla^2G(w_{u,t})\bigl[A,\,(1-u)B+uB'\bigr]\,dt\,du,
+\end{equation}
+где $z_u=(1-u)x^{00}+ux^{10}$, $y_u=(1-u)x^{01}+ux^{11}$, $w_{u,t}=(1-t)z_u+ty_u$. Действительно, $G(x^{11})-G(x^{01})=\int_0^1\nabla G(y_u)[A+r]\,du$ и $G(x^{10})-G(x^{00})=\int_0^1\nabla G(z_u)[A]\,du$. Разность подынтегральных выражений равна $\nabla G(y_u)[r]+\bigl(\nabla G(y_u)-\nabla G(z_u)\bigr)[A]$, а $y_u-z_u=(1-u)B+uB'$. Все точки $y_u,z_u,w_{u,t}$~--- выпуклые комбинации $x^{ab}$, поэтому оценки шага~1 в них действуют. Обычный параллелограмм $p+ta+ub$ не годится: точка $x^{10}+x^{01}-x^{00}$ может выйти из шара радиуса $\rho$. Норма второго аргумента в~\eqref{eq:four} в позиции $k$ не больше $\max(\norm{B_k},\norm{B'_k})$.
+
+\paragraph{Шаг 3: что отслеживается.}
+Для состояний после слоя $\ell$ положим $A_j=h^{10}_j-h^{00}_j$, $A'_j=h^{11}_j-h^{01}_j$, $B_j=h^{01}_j-h^{00}_j$, $B'_j=h^{11}_j-h^{10}_j$, $r_j=D_SD_Th_j$ и
+\[
+P_\ell=\max\Bigl(\max_{j\notin S}\max(\norm{A_j},\norm{A'_j}),\;\max_{j\notin T}\max(\norm{B_j},\norm{B'_j})\Bigr),
+\]
+\[
+Q'_\ell=\max_{j\in S\cup T}\norm{r_j},\quad Q_\ell=\max_{j\notin S\cup T}\norm{r_j}.
+\]
+$P$~--- первая разность по <<чужой>> группе; $Q'$ и $Q$~--- смешанная разность в позициях групп и вне их. Любая первая разность не больше $O_\ell=2\rho_\ell$, в частности $P_\ell\le O_\ell$. На слое~0 $P_0=Q_0=Q'_0=0$: эмбеддинг позиции $j$ меняется, только если $j\in S$ или $j\in T$, и не в обоих случаях сразу.
+
+\paragraph{Шаг 4: один слой с residual.}
+Слой~--- это $G(x)=x+\sum_hF^h(x)$, $F^h_j=o^h_j$. Поэтому
+\[
+A^{(\ell)}_j=A^{(\ell-1)}_j+\sum_h\bigl(F^h_j(x^{10})-F^h_j(x^{00})\bigr),\qquad
+D_SD_Th^{(\ell)}_j=r^{(\ell-1)}_j+\sum_hD_SD_TF^h_j,
+\]
+и так же для $A',B,B'$: residual переносит разности входа без изменений, слой добавляет свои. Справа все величины~--- для слоя $\ell-1$; положим $E=P+\mu\abar O$. Суммы по позициям оцениваются одинаково: позиции вне группы несут суммарный вес $\le1$, а в группе не больше $\mu$ позиций с весом $\le\abar$. Поэтому $\sum_k\alpha_k\norm{A_k}\le E$ при $j\notin S$ и $\sum_k\alpha_k\norm{r_k}\le Q+2\mu\abar Q'$ при любом $j$.
+
+(а) \emph{Первые разности, $j\notin S$.} По~(G) вдоль отрезка $z_u$: $\norm{F_j(x^{10})-F_j(x^{00})}\le2R\beta\rho^2P+Rc\,E\le K'E$. Отсюда $P_\ell\le P+HK'E$; для $A'$, $B$, $B'$ так же.
+
+(б) \emph{Смешанная разность, $j\notin S\cup T$.} Применим~\eqref{eq:four} к $F_j$. Градиентный член по~(G) не больше $2R\beta\rho^2Q+Rc(Q+2\mu\abar Q')\le K'(Q+\mu\abar Q')$. В гессианном члене $a=A$, $\norm{b_k}\le\max(\norm{B_k},\norm{B'_k})$. Поэтому $\norm{a_j},\norm{b_j}\le P$, $\sigma_a,\sigma_b\le E$, $\sum_{k\ne j}\alpha_k\norm{a_k}\norm{b_k}\le P^2+2\mu\abar OP$, и по~(H)
+\[
+K\bigl(4P^2+4PE+P^2+2\mu\abar OP+E^2\bigr)=K\bigl(10P^2+8\mu\abar OP+\mu^2\abar^2O^2\bigr)\le10KE^2 .
+\]
+Отсюда $Q_\ell\le Q+H\bigl(K'(Q+\mu\abar Q')+10KE^2\bigr)$.
+
+(в) \emph{Смешанная разность, $j\in S$} (для $j\in T$ симметрично). Теперь $\norm{a_j}\le O$, $\norm{b_j}\le P$, остальное как в~(б). Градиентный член не больше $2R\beta\rho^2Q'+Rc(Q+2\mu\abar Q')\le K'(Q'+Q+\mu\abar Q')$. Гессианный член по~(H) с учётом $P\le O$, $\mu\abar\le1$, $E\le2O$:
+\[
+K\bigl(4OP+2OE+2PE+P^2+2\mu\abar OP+E^2\bigr)\le13\,KOE .
+\]
+Отсюда $Q'_\ell\le Q'+H\bigl(K'(Q'+Q+\mu\abar Q')+13KOE\bigr)$.
+
+\paragraph{Шаг 5: индукция.}
+Покажем, что $P_\ell\le p_\ell\mu\abar$, $Q'_\ell\le p'_\ell\mu\abar$ и $Q_\ell\le\theta_\ell\mu^2\abar^2$. На слое~0 это верно. Если это верно для слоя $\ell-1$, то $E\le(p_{\ell-1}+O_{\ell-1})\mu\abar$. Подставим в~(а)--(в) и воспользуемся $\mu\abar\le1$: в~(в) $Q\le\theta\mu\abar$ и $\mu\abar Q'\le Q'$, в~(б) $\mu\abar Q'\le p'\mu^2\abar^2$. Получаем ровно~\eqref{eq:rec}. Позиция $\istar$ не входит в $S\cup T$, поэтому $\norm{D_SD_Th^{(L)}_\istar}\le Q_L\le\theta_L\mu^2\abar^2$.
+\end{proof}
+
+Лемма~\ref{lem:onehead} в этом доказательстве не используется. Она даёт для первого слоя более точную константу, без $\beta$: на первом слое запрос действительно фиксирован, потому что $\istar\notin S\cup T$, а слой~0~--- эмбеддинги.
+
+\begin{corollary}[явная оценка $\theta_L$ и рост по глубине] \leanprovedcheck\
+Пусть $\Lambda_k=\bigl(1+2H(K'_k+R_k)\bigr)^2$. Тогда
+\[
+\theta_L\;\le\;92\,H\rho_0^2\,L\,\max_\ell K_\ell\prod_{k=1}^{L}\Lambda_k,
+\qquad
+C_L\;\le\;736\,H\rho_0^2\,L\,\max_\ell K_\ell\prod_{k=1}^{L}\Lambda_k\cdot e^{2\Delta_{\max}} .
+\]
+\end{corollary}
+\begin{proof}
+Сложим две последние строки~\eqref{eq:rec} для $s_\ell=p'_\ell+\theta_\ell$ и воспользуемся $O\le p+O$:
+\[
+s_\ell\le(1+3HK'_\ell)\,s_{\ell-1}+23HK_\ell\,(p_{\ell-1}+O_{\ell-1})^2 .
+\]
+Из первой строки и $O_\ell=(1+HR_\ell)O_{\ell-1}$ следует $p_\ell+O_\ell=(1+HK'_\ell)(p_{\ell-1}+O_{\ell-1})+HR_\ell O_{\ell-1}\le\lambda_\ell\,(p_{\ell-1}+O_{\ell-1})$, где $\lambda_\ell=1+H(K'_\ell+R_\ell)$. Значит, $p_{\ell-1}+O_{\ell-1}\le2\rho_0\prod_{k<\ell}\lambda_k$. Разворачивая рекурсию для $s$ с $s_0=0$, получаем
+\[
+\theta_L\le s_L\le92H\rho_0^2\sum_{\ell=1}^{L}K_\ell\prod_{k<\ell}\lambda_k^2\prod_{k>\ell}(1+3HK'_k).
+\]
+Осталось заметить, что $\Lambda_k\ge\max(\lambda_k^2,\,1+3HK'_k)$ и $\Lambda_k\ge1$.
+\end{proof}
+
+\paragraph{Рост по глубине.} Пусть нормы одинаковы во всех слоях: $\beta_\ell=\beta$, $R_\ell=R$. Тогда $\rho_\ell=(1+HR)^\ell\rho_0$ и $K'_k\le2Rc_1(1+HR)^{2(k-1)}$, где $c_1=1+2\beta\rho_0^2$. Отсюда
+\[
+\ln\prod_{k=1}^{L}\Lambda_k\;\le\;2L\ln\bigl(1+2HR(2c_1+1)\bigr)+2L(L-1)\ln(1+HR),
+\]
+а $\max_\ell K_\ell$ растёт лишь как $(1+HR)^{3L}$. Итак, при фиксированных $\beta,R,H,\rho_0$ имеем $\theta_L=e^{O(L^2)}$. Множитель же $e^{2\Delta_{\max}}=\exp\bigl(4\beta\rho_0^2(1+HR)^{2(L-1)}\bigr)$ растёт дважды экспоненциально по $L$. С ростом глубины константу определяет экспонента, а не $\theta_L$. Уточнять числа 13 и 10 в~\eqref{eq:rec} поэтому почти бесполезно; выигрыш даст только снятие $e^{2\Delta_{\max}}$ (гипотеза~\ref{conj:light}).
+
+Числа при $\beta=R=0{,}5$, $H=2$, $\rho_0=1$. Последний столбец~--- $e^{\Delta_{\max}}\sqrt{8\theta_L}$, порог, начиная с которого теорема~\ref{thm:2hop} что-то даёт.
+\begin{center}\small
+\begin{tabular}{@{}ccccc@{}}
+\toprule
+$L$ & $\theta_L$ по~\eqref{eq:rec} & явная оценка & $e^{2\Delta_{\max}}$ & нужно $N\gg$ \\
+\midrule
+1 & $1{,}6\cdot10^{2}$ & $4{,}5\cdot10^{4}$ & $7{,}4$ & $10^{2}$ \\
+2 & $3{,}3\cdot10^{4}$ & $2{,}4\cdot10^{8}$ & $3{,}0\cdot10^{3}$ & $2{,}8\cdot10^{4}$ \\
+3 & $2{,}7\cdot10^{7}$ & $1{,}2\cdot10^{13}$ & $7{,}9\cdot10^{13}$ & $1{,}3\cdot10^{11}$ \\
+4 & $2{,}4\cdot10^{11}$ & $8{,}5\cdot10^{18}$ & $3{,}9\cdot10^{55}$ & $8{,}6\cdot10^{33}$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+\numcheck\ Явная оценка проверена против~\eqref{eq:rec} на 20\,000 случайных наборах параметров ($\beta\in[0{,}05;3]$, $R\in[0{,}05;2]$, $H\le8$, $L\le6$, $\rho_0\in[0{,}2;2]$): отношение $\theta_L$ к оценке не больше $0{,}19$. Код: \fileref{experiments/e5/theta_closed_form.py}{theta_closed_form.py}.
+
+
+\begin{remark}[численная проверка оценок]
+\numcheck\ Замкнутые формулы (D4)--(D6) совпадают с конечными разностями: относительная ошибка не больше $2\cdot10^{-4}$. Отношения (D1)--(D6) к оценкам не больше $0{,}91$ на 2000--3000 случайных примерах; ближе всего к оценке (D2). Рекуррентности (а)--(в) проверены на 144 случайных decoder-сетях из $\Pzero$: $L=H=2$, $d=8$, $N=32$--$256$, $(\beta,R)\in\{(0{,}5;\,0{,}5),(1;\,0{,}5),(2;\,0{,}25)\}$, обычные и почти рангово-единичные $B$. Максимум отношения фактической величины к оценке: $0{,}024$ для $P$, $1{,}4\cdot10^{-4}$ для $Q'$, $4{,}7\cdot10^{-5}$ для $Q$. Оценки выполняются с большим запасом, как и следует ожидать от констант худшего случая. Медиана $\norm{D_SD_Th_\istar}$ при $\beta=1$, $R=0{,}5$ убывает с наклоном $-1{,}83$ на $N=64$--$1024$ (локально $-1{,}93$ на $512$--$1024$). Код (папка \nolinkurl{experiments/e5/}): \fileref{experiments/e5/deriv_check_l72.py}{deriv_check_l72.py}, \fileref{experiments/e5/deriv_formulas_l72.py}{deriv_formulas_l72.py}, \fileref{experiments/e5/check_l72.py}{check_l72.py}.
+\end{remark}
+
+\begin{remark}[как закрыты замечания к наброску]
+\begin{center}\small
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}X@{}}
+\toprule
+Замечание & Где и как закрыто \\
+\midrule
+1. Запрос меняется между четырьмя входами & Лемма~\ref{lem:onehead} не используется. Состояние запроса~--- такая же переменная головы, как ключи; его первые разности ($P$) и смешанная ($Q$) входят в~(G) и~(H). Блок <<запрос--запрос>> порядка~1 (D3), но умножается на $\norm{a_j}\norm{b_j}\le P^2=O(\abar^2)$. \\
+2. Порядки блоков гессиана & Выписаны (D1)--(D6): запрос (D3), (D4), одна позиция $k=m$ (D5), разные позиции $k\ne m$ (D6); для собственной позиции блоки сложены. \\
+3. Экспонента & Вся зависимость от $e^{\Delta}$ идёт через $\abar^2$: множитель ровно $e^{2\Delta_{\max}}$, $\theta_L$ от экспоненты не зависит. В лемме~\ref{lem:onehead} для $\Pzero$ $\Dbar\le2\beta\rho^2$, то есть тот же множитель $e^{2\Delta_\ell}$; $e^{4\Delta}$ относится к $\Fcls$. \\
+4. Residual & Шаг~4: $D_SD_Th^{(\ell)}=r^{(\ell-1)}+\sum_hD_SD_TF^h$; в~\eqref{eq:rec} это слагаемые $p,p',\theta$ с коэффициентом~1. \\
+5. Маска decoder (новое) & У ранних позиций мало видимых позиций, и вес одной позиции не мал. Группы $S\cup T$ берутся во второй половине входа; более ранние позиции не меняются вовсе. \\
+6. Точки вне шара (новое) & Тождество~\eqref{eq:four} использует только выпуклые комбинации четырёх входов. \\
+\bottomrule
+\end{tabularx}
+\end{center}
+\end{remark}
+
+\begin{remark}[почему нет противоречия с предложением~\ref{prop:F-free}]
+В $\Fcls$ производная логитов по состоянию запроса не ограничена (норма $W_Q\sim n$), и блок гессиана <<запрос--запрос>> становится порядка $n$. Смешанная разность тогда $\sim1/n$~--- это видно в эксперименте E5 (столбец $\Fcls$). В $\Pcls$ эта производная $\le2\beta\rho$. В доказательстве леммы~\ref{lem:propag} $\beta$ входит в $K$ и $K'$; при $\beta\sim n$ эти константы растут с $n$, и оценка $1/N^2$ теряется.
+\end{remark}
+
+\paragraph{Чего теорема не даёт.}
+\begin{itemize}[leftmargin=*]
+\item \emph{Константа экспоненциальна по диапазону логитов.} В теореме $C_L=8\theta_L\,e^{2\Delta_{\max}}$, и экспонента входит ровно как $e^{2\Delta_{\max}}$; $\theta_L$ от неё не зависит, полиномиальна по $\beta,R,\rho$ и при фиксированных нормах растёт с глубиной как $e^{O(L^2)}$, а сама экспонента~--- дважды экспоненциально (следствие после леммы~\ref{lem:propag}). $\Delta_2=2\beta\rho_1^2$ растёт с нормой состояний через residual. Оценка содержательна только при $N\gg e^{\Delta_{\max}}\sqrt{8\theta_L}$. При $L=H=2$, $\rho_0=1$ это $N\gg3\cdot10^4$ для $\beta=R=0{,}5$, $N\gg4\cdot10^6$ для $\beta=1$, $R=0{,}5$ и $N\gg10^{19}$ для $\beta=2$, $R=1$.
+\item \emph{MLP с изломами (ReLU).} Если MLP ограничен только липшицевостью, закон $1/n^2$ неверен: предложение~\ref{prop:lipmlp} даёт маржу порядка $1/n$ (при экспоненциальной ширине), а явная конструкция ширины $n^2$~--- порядка $n^{-3/2}$. Для MLP с ограниченной кривизной лемма~\ref{lem:propag} переносится (теорема~\ref{thm:smoothmlp}).
+\end{itemize}
+
+\begin{subconj}[платит только избирательная часть]\label{conj:light} \conj\
+Существует четвёрка входов, на которой $\norm{D_SD_T\,h}\le\mathrm{poly}(H,R,\beta,\rho,L)\cdot e^{\Delta_1}/n^2$.
+\end{subconj}
+Множитель $e^{\Delta_1}$ остаётся: запрос действительно выбирает позицию $s$ по совпадению ключа, и противник не может сделать её <<лёгкой>>. Остальные экспоненты исчезают. Основание: масса внимания равна~1, поэтому не более $m$ позиций получают вес $\ge1/m$. Противник выбирает $t_1,t_2,c_1,c_3$ среди <<лёгких>> токенов, а большой диапазон $\Delta_2$ создаётся неизбирательной частью состояния, не зависящей от $\pi(s)$. Если гипотеза верна, закон для 2-hop $\gamma^*=\tilde\Theta(e^{\Delta_1}/n^2)$ при фиксированных $H,R,\beta$ продолжает закон для одного шага $\gamma^*=\Theta(e^\Delta/n)$.
+
+\paragraph{Путь к гипотезе~\ref{conj:light} (6 ноября).} Шаг~1~--- лемма~\ref{lem:prod}; шаг~2~--- леммы~\ref{lem:paths} и~\ref{lem:avg} ниже. Что осталось, сказано в конце раздела.
+
+\begin{sublemma}[произведение весов групп]\label{lem:prod} \provedcheck\
+В доказательстве леммы~\ref{lem:propag} вес $\abar$ нужен только как граница веса, который какая-либо позиция ставит \emph{на позицию группы}. Пусть $\eta_S$ ($\eta_T$)~--- наибольший вес на позиции из $S$ (из $T$) по слоям, головам, строкам $j\ge\min(S\cup T)$ и выпуклой оболочке четырёх входов, $x=|S|\eta_S\le1$, $y=|T|\eta_T\le1$. Тогда
+\[
+\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;\hat\theta_L\,x\,y,
+\]
+где $\hat\theta_L$ задаётся рекуррентностью с теми же $K_\ell,K'_\ell,O_\ell$, $\hat p_0=\hat p'_0=\hat\theta_0=0$:
+\[
+\hat p_\ell=(1+HK'_\ell)\hat p_{\ell-1}+HK'_\ell O_{\ell-1},\quad
+\hat p'_\ell=(1+3HK'_\ell)\hat p'_{\ell-1}+HK'_\ell\hat\theta_{\ell-1}+14HK_\ell O_{\ell-1}(\hat p_{\ell-1}+O_{\ell-1}),
+\]
+\[
+\hat\theta_\ell=(1+HK'_\ell)\hat\theta_{\ell-1}+2HK'_\ell\hat p'_{\ell-1}+10HK_\ell(\hat p_{\ell-1}+O_{\ell-1})^2 .
+\]
+С MLP шаг~4$'$ теоремы~\ref{thm:smoothmlp} переносится так же: $M'\tilde P_S\tilde P_T$ вместо $M'\tilde P^2$.
+\end{sublemma}
+\begin{proof}[Что меняется]
+Разности по $S$ и по $T$ отслеживаются раздельно: $P_S,P_T$~--- первые разности вне своей группы, $Q'_S,Q'_T$~--- смешанная разность в позициях $S$ и $T$, $Q$~--- вне групп. Положим $E_S=P_S+xO$, $E_T=P_T+yO$, $R=xQ'_S+yQ'_T$. Суммы по позициям: $\sigma_a\le E_S$, $\sigma_b\le E_T$, $\sum_k\alpha_k\norm{a_k}\norm{b_k}\le P_SP_T+xOP_T+yOP_S\le E_SE_T$, $\sum_k\alpha_k\norm{r_k}\le Q+R$. Тогда в~(б) гессианный член $\le10KE_SE_T$, а в~(в) для $j\in S$ он $\le14KOE_T$ (с $P\le O$, $x,y\le1$, $E_S\le2O$); для $j\in T$~--- симметрично с $E_S$. Индукция с $P_S\le\hat p\,x$, $P_T\le\hat p\,y$, $Q'_S\le\hat p'y$, $Q'_T\le\hat p'x$, $Q\le\hat\theta\,xy$ даёт рекуррентность выше.
+\end{proof}
+Лемма~\ref{lem:propag} получается отсюда при $\eta_S,\eta_T\le\abar$ (с другими числовыми константами). Новое в том, что множители по $S$ и по $T$ разделены. Если позиции $T$ <<лёгкие>> ($\eta_T\lesssim1/N$), а $\eta_S\le e^{\Delta_1}/N$ (позицию $s$ запрос действительно выбирает), то получается ровно форма гипотезы~\ref{conj:light}. Значит, гипотеза сводится к вопросу, можно ли выбрать $t_1,t_2$ лёгкими.
+
+\paragraph{Численно} (\fileref{experiments/e5_mlp/certify2.py}{certify2.py}, 16 четвёрок, позиции во второй половине). На сетях E5 разделение даёт оценку в 2--3 раза точнее симметричной: у конструкции предложения~\ref{prop:F-free} разрыв с фактом $9\cdot10^3$ вместо $2{,}8\cdot10^4$, у случайных сетей $1{,}4$--$8{,}6\cdot10^5$ вместо $3\cdot10^5$--$2{,}2\cdot10^6$. Логиты в этих сетях мягкие, поэтому $\eta_SN$ и $\eta_TN$ около $1{,}1$--$2{,}6$.
+
+\paragraph{Препятствие и обход.} Голова <<предыдущий токен>> делает тяжёлой каждую позицию~--- для её соседа справа. Тогда $\eta_T$ (максимум по строкам) велико при любом выборе $T$. Но влияние $T$ на позицию запроса по путям остаётся порядка $1/N$. Численно (\fileref{experiments/e5_mlp/influence.py}{influence.py}, $L=2$): при усилении такой головы $\eta_TN$ (минимум по четвёркам) растёт с 2,0 до 20, а влияние путей $N\cdot[\prod_\ell(I+\bar A_\ell)]_{\istar,T}/4$ остаётся 0,6--0,7 (минимум) и 0,7--1,5 (медиана).
+
+\paragraph{Шаг 2: влияние путей и усреднение.} Вместо максимумов по позициям~--- векторы по позициям, вместо границы веса~--- матрица границ весов.
+
+\emph{Обозначения.} В слое $\ell$ для головы $h$ пусть $\bar A^h_\ell$~--- неотрицательная матрица $N\times N$, у которой $(\bar A^h_\ell)_{jk}\ge\alpha^h_{jk}$ во всех выпуклых комбинациях состояний четырёх входов после слоя $\ell-1$; в decoder она нулевая выше диагонали. Такую матрицу даёт оценка по 16 перекрёстным логитам из раздела~\ref{sec:inst}: $(\bar A^h_\ell)_{jk}=\exp\bigl(l^+_{jk}-\operatorname{lse}_ml^-_{jm}\bigr)$. Положим $\bar A_\ell=\sum_h\bar A^h_\ell$, $\kappa_\ell=2R_\ell\beta_\ell\rho_{\ell-1}^2$, $\lambda_\ell=R_\ell c_\ell$ (так что $\kappa_\ell+\lambda_\ell\le K'_\ell$),
+\[
+M_\ell=(1+H\kappa_\ell)\,I+\lambda_\ell\bar A_\ell,\qquad\Phi_\ell=M_\ell\cdots M_1,\quad\Phi_0=I,\qquad\Phi_{L\leftarrow\ell}=M_L\cdots M_{\ell+1},
+\]
+\[
+\mathcal N_\ell(a,b)=4H\,a\circ b+2\,a\circ\bar A_\ell b+2\,b\circ\bar A_\ell a+\bar A_\ell(a\circ b)+(\bar A_\ell a)\circ(\bar A_\ell b),
+\]
+где $\circ$~--- поэлементное произведение векторов по позициям, $\mathbf 1_S$~--- индикатор множества $S$, $e_s=\mathbf 1_{\{s\}}$.
+
+\begin{sublemma}[влияние путей]\label{lem:paths} \provedcheck\
+Модель из $\Pzero$, обозначения леммы~\ref{lem:propag}; группы $S,T$ не пересекаются и не содержат $\istar$. Тогда
+\[
+\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;O_0^2\sum_{\ell=1}^{L}K_\ell\,\Bigl[\Phi_{L\leftarrow\ell}\,\mathcal N_\ell\bigl(\Phi_{\ell-1}\mathbf 1_S,\;\Phi_{\ell-1}\mathbf 1_T\bigr)\Bigr]_\istar .
+\]
+Условия $\mu\abar\le1$ и $\min(S\cup T)\ge N/2$ не нужны.
+\end{sublemma}
+\begin{proof}
+Как в лемме~\ref{lem:propag}, но с векторами. После слоя $\ell$ положим $a_j=\max(\norm{A_j},\norm{A'_j})$, $b_j=\max(\norm{B_j},\norm{B'_j})$, $r_j=\norm{D_SD_Th_j}$. На слое~0 $a\le O_0\mathbf 1_S$, $b\le O_0\mathbf 1_T$, $r=0$. По~(G) вдоль отрезка $z_u$ имеем $\norm{F^h_j(x^{10})-F^h_j(x^{00})}\le\kappa a_j+\lambda(\bar A^ha)_j$; так же для $A'$, $B$, $B'$. С residual получаем $a^{(\ell)}\le M_\ell a^{(\ell-1)}$ и $b^{(\ell)}\le M_\ell b^{(\ell-1)}$. В~\eqref{eq:four} для $F^h_j$ градиентный член не больше $\kappa r_j+\lambda(\bar A^hr)_j$. Гессианный член оценим по~(H), подставив $\alpha_k\le(\bar A^h)_{jk}$, $\sigma_a\le(\bar A^ha)_j$, $\sigma_b\le(\bar A^hb)_j$:
+\[
+K\bigl[4a_jb_j+2a_j(\bar A^hb)_j+2b_j(\bar A^ha)_j+(\bar A^h(a\circ b))_j+(\bar A^ha)_j(\bar A^hb)_j\bigr].
+\]
+Суммируем по головам, пользуясь $\sum_hx_hy_h\le(\sum_hx_h)(\sum_hy_h)$ для неотрицательных чисел. Получаем $r^{(\ell)}\le M_\ell r^{(\ell-1)}+K_\ell\mathcal N_\ell(a^{(\ell-1)},b^{(\ell-1)})$. Все матрицы неотрицательны, а $\mathcal N_\ell$ монотонно по $a$ и $b$, поэтому, развернув рекуррентность, получаем утверждение. Производные по-прежнему вычисляются только в выпуклых комбинациях, лежащих в шаре радиуса $\rho_{\ell-1}$ (шаг~0 леммы~\ref{lem:propag}). Маска decoder учитывается сама: при $j<\min(S\cup T)$ строка $j$ матрицы $\bar A_\ell$ равна нулю правее $j$, и по индукции $a_j=b_j=r_j=0$.
+\end{proof}
+Каждое слагаемое~--- пары путей: от $S$ и от $T$ до точки встречи (позиция $j$ или ключ $k$ в гессиане слоя $\ell$) и дальше путь от точки встречи до $\istar$. Если взять максимумы по позициям, получится форма леммы~\ref{lem:prod}.
+
+\begin{sublemma}[усреднение по выбору $t_1,t_2$]\label{lem:avg} \provedcheck\
+Фиксируем $s$, $c_1$, $c_3$ и остальную часть $\pi$. Пусть $U$~--- множество позиций, не содержащее $s$ и $\istar$, $|U|\ge2$. Каждой упорядоченной паре $t_1\ne t_2$ из $U$ сопоставим четвёрку входов конструкции. Пусть $\bar A^{U,h}_\ell$~--- поэлементный максимум матриц $\bar A^h_\ell$ по всем парам, $\rho_\ell$ общие для всех пар, а $M^U_\ell$, $\Phi^U$, $\mathcal N^U_\ell$ определены, как выше, с $\bar A^U_\ell$. Тогда
+\[
+\min_{t_1\ne t_2\in U}\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;\frac{2\,O_0^2}{|U|}\sum_{\ell=1}^{L}K_\ell\,\Bigl[\Phi^U_{L\leftarrow\ell}\,\mathcal N^U_\ell\bigl(\Phi^U_{\ell-1}e_s,\;\Phi^U_{\ell-1}\mathbf 1_U\bigr)\Bigr]_\istar .
+\]
+\end{sublemma}
+\begin{proof}
+По лемме~\ref{lem:paths} и монотонности оценка для пары не больше $\mathcal B(e_s,\mathbf 1_T)$, где $\mathcal B(x,y)=O_0^2\sum_\ell K_\ell[\Phi^U_{L\leftarrow\ell}\mathcal N^U_\ell(\Phi^U_{\ell-1}x,\Phi^U_{\ell-1}y)]_\istar$. Форма $\mathcal B$ билинейна, а $\mathbf 1_T=e_{t_1}+e_{t_2}$. Сумма $\mathbf 1_T$ по всем $|U|(|U|-1)$ парам равна $2(|U|-1)\mathbf 1_U$. Минимум не больше среднего.
+\end{proof}
+
+\begin{corollary}[явная форма] \provedcheck\
+Пусть $r_\ell$~--- наибольшая сумма строки $\bar A^U_\ell$ ($r_\ell\ge H$, так как веса в строке суммируются в~1), $\eta_s=\max_{\ell,j}(\bar A^U_\ell)_{js}$~--- наибольший вес на позиции $s$, $g_\ell=1+H\kappa_\ell+\lambda_\ell r_\ell$, $G_\ell=\prod_{m\le\ell}g_m$. Тогда
+\[
+\min_{t_1\ne t_2\in U}\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;\frac{2\,O_0^2\,C^U\eta_s}{|U|},\qquad
+C^U=L\,G_L\sum_{\ell=1}^{L}\frac{K_\ell\,G_{\ell-1}\,(4H+5r_\ell+r_\ell^2)}{g_\ell}.
+\]
+\end{corollary}
+\begin{proof}
+Из $\norm{M^U_m}_\infty\le g_m$ следует $\Phi^U_{\ell-1}\mathbf 1_U\le G_{\ell-1}\mathbf 1$. Поэтому $\mathcal N_\ell(\varphi,\psi)\le G_{\ell-1}\bigl[(4H+2r_\ell)\varphi+(3+r_\ell)\bar A_\ell\varphi\bigr]$. Остаётся оценить $(Pe_s)_\istar$ для произведения $P$ из $L$ множителей вида $c_mI+d_m\bar A_m$. Так как $\istar\ne s$, в $(Pe_s)_\istar$ входят только слагаемые хотя бы с одним множителем $\bar A$. Разобьём их по самому нижнему такому множителю $m$: слагаемое не больше $c_1\cdots c_{m-1}\,d_m\,\norm{P_{>m}}_\infty\,\eta_s$. При $r_m\ge1$ имеем $c_m,d_m\le c_m+d_mr_m$, поэтому каждое из $L$ слагаемых не больше $\eta_s\prod_k(c_k+d_kr_k)$. Для множителя слоя $\ell$ это $4H+5r_\ell+r_\ell^2$, для остальных~--- $g_k$.
+\end{proof}
+
+\paragraph{Что это даёт.} В лемме~\ref{lem:prod} стоял множитель $y=|T|\eta_T$~--- наибольший вес на $T$. Здесь вместо него $2/|U|$, и вес на $T$ не входит вовсе. Значит, голова <<предыдущий токен>> больше не мешает. Возьмём $U$~--- все позиции, кроме $s$ и $\istar$ ($|U|=n-1$), а $s$~--- во второй половине входа. Тогда $\eta_s\le\abar=2e^{\Delta_{\max}}/N$ и
+\[
+\gamma\;\le\;\frac{2\,O_0^2\,C^U\,e^{\Delta_{\max}}}{N(n-1)} .
+\]
+Это одна экспонента вместо $e^{2\Delta_{\max}}$ в теореме~\ref{thm:2hop}, \emph{если} суммы строк $r_\ell$ ограничены. В худшем случае $r_\ell\le HN\abar=2He^{\Delta_\ell}$, и выигрыша нет: экспонента переходит в $C^U$. Множитель $\eta_s$ (или более точное влияние путей от $s$ к $\istar$ из леммы~\ref{lem:avg}) отвечает за избирательность: это то, что сеть платит за выбор $s$.
+
+\paragraph{Численно} (\fileref{experiments/e5_mlp/certify3.py}{certify3.py}; $L=H=2$, $n=16,32$, три набора $s,c_1,c_3$, все пары $t_1\ne t_2$, то есть 210 и 930 четвёрок; константы по экземпляру, как в~\texttt{certify.py}).
+\begin{itemize}[leftmargin=*]
+\item Лемма~\ref{lem:paths} выполняется на всех четвёрках: отношение факта к оценке не больше $5\cdot10^{-4}$.
+\item На 16 случайных четвёрках из~\texttt{certify2.py} она точнее леммы~\ref{lem:prod} (медиана): в 3,0--5,3 раза у сетей E5 (конструкция и случайные), в 7,7--10,7 раза при голове <<предыдущий токен>> с $\beta=4$, в 26--100 раз при $\beta=12$, в 89--1150 раз при $\beta=24$.
+\item Усреднение (лемма~\ref{lem:avg}) теряет по сравнению с лучшей парой в 1,3--2,2 раза при $\beta=0{,}5$ и у конструкции, в 3,0--3,5 раза у случайных сетей с $\beta=2$, в 2,3--3,2 раза при голове <<предыдущий токен>> с $\beta=4$. У этих сетей $r_\ell=1{,}00$--$1{,}27$ (при $\beta=4$ до $1{,}8$). С острой головой ($\beta=12$ и $24$) $r_1$ растёт до 3,6--5,4 и 13--31, и потеря~--- 4--8 и 24--160 раз.
+\item Влияние путей от $s$: $N\cdot[\prod_\ell(I+\bar A^U_\ell)]_{\istar,s}/4=0{,}56$--$1{,}5$ у всех сетей, кроме тех, где острые все головы ($\beta=12$ и $24$: $1{,}0$--$5{,}9$).
+\item При $n=64$ (один набор $s,c_1,c_3$, 3906 четвёрок; конструкция, случайная сеть с $\beta=0{,}5$, голова <<предыдущий токен>> с $\beta=4$ и $24$) оценки по-прежнему выполняются. Суммы строк убывают с ростом $n$: при $\beta=24$ $r_1=31$, $12{,}9$ и $4{,}8$ для $n=16,32,64$, при $\beta=4$~--- $1{,}8$, $1{,}5$ и $1{,}2$. Потеря от усреднения при $\beta=24$ падает с 83 до 28 и 8,8 раза. Усреднённая оценка между $n=32$ и $64$ убывает с наклоном от $-2{,}2$ до $-3{,}7$ по $N$. Это согласуется с гипотезой~\ref{conj:stable} ниже.
+\end{itemize}
+
+\paragraph{Что осталось.}
+\begin{enumerate}[leftmargin=*]
+\item \emph{Устойчивость картин внимания.} Нужна оценка $r_\ell$ без экспоненты. Суммы растут за счёт строк, у которых при смене $t_1,t_2$ сильно меняется собственное состояние: сами позиции $U$ (их токен бывает $c_1$, $c_3$ или исходным) и позиции, которые их читают. Для остальных строк меняются лишь $O(1)$ столбцов с весом $\le\abar$. Путь к оценке: отделить такие строки поправками ранга~1 и оценить их вклад через их собственное влияние на $\istar$.
+
+\begin{subconj}[устойчивость картин внимания]\label{conj:stable} \conj\
+Для любой модели из $\Pzero$ можно выбрать $c_1,c_3$ и $U$, $|U|\ge N/4$, так что в лемме~\ref{lem:avg} строки матриц $\bar A^{U,h}_\ell$, кроме $O(1)$ исключительных, имеют суммы $\le1+\mathrm{poly}(H,R,\beta,\rho,L)/N$, а исключительные строки несут на $\istar$ влияние $O(1/N)$.
+\end{subconj}
+Следствие выше использует наибольшую сумму строки, поэтому само по себе исключительные строки не допускает. Если гипотеза~\ref{conj:stable} верна и исключительные строки удастся отделить (это не сделано), получится $\gamma\le\mathrm{poly}\cdot N\eta_s/N^2$.
+
+\item \emph{Избирательный множитель.} В гипотезе~\ref{conj:light} стоит $e^{\Delta_1}$. \sketch\ Однако на глубине $\ge2$ избирательность может расти. На первом слое запрос может выделить <<полосу>> позиций около $s$ ширины $\sim Ne^{-\Delta_1}$ с массой порядка $1/2$; выход головы тогда несёт грубый адрес $s$ с нормой порядка $R\rho_0$. На втором слое к логиту позиции $s$ добавляется общий для полосы сдвиг, и вес на $s$ доходит до $\sim e^{2\Delta_1}/N$. Поэтому гипотезу~\ref{conj:light} в буквальной форме, скорее всего, нужно ослабить: правильный множитель~--- $N$, умноженное на влияние путей от $s$ к $\istar$ (в худшем случае $N\eta_s$), а не $e^{\Delta_1}$. Для сети, решающей задачу, это и есть оплата одного шага выбора; закон $e^{\Delta}/n$ для одного шага с ним согласован.
+\end{enumerate}
+
+
+\begin{conjecture}[$k$ шагов]\label{conj:khop} \conj\
+Тензорная конструкция из $2^k$ входов и смешанная разность $k$-го порядка дают для $k$-hop маржу $O(C_L/n^k)$ при любой фиксированной глубине $L$.
+\end{conjecture}
+Если это так, то при ограниченных нормах глубина не заменяет оплату каждого шага~--- в отличие от битовой модели, где хватает $\log k$ слоёв.
+
+\subsection{MLP: липшицевости мало}
+
+\begin{proposition}[2-hop за одно извлечение с липшицевым MLP]\label{prop:lipmlp}
+Пусть $M,R>0$, а MLP в классе $\Pcls$ ограничен только условием $\Lip\le M$ (произвольная ширина и глубина, ReLU). Тогда существует модель с одним слоем attention (3 головы, $\norm{B}\le\beta$, $\norm{V}\le R$), эмбеддингами пар $(j,\pi(j))$ по норме $\le1$ и одним MLP, которая решает $\PC_n$ с маржой
+\[
+\gamma\;\ge\;\frac{M R}{4\sqrt3\,(N+1)}\qquad\text{при } e^{\beta/\sqrt3}\ge2 .
+\]
+Это порядок одного извлечения, а не $1/n^2$.
+\end{proposition}
+\begin{proof}
+Положим $r=R/\sqrt3$ и $\kappa=\kappa_N(\beta/\sqrt3)=(e^{\beta/\sqrt3}-1)/(e^{\beta/\sqrt3}+N-1)$. Две контрастные головы записывают в запрос $r\kappa e_{\pi(s)}$, а равномерная голова~--- среднее таблицы $\frac rN\sum_j e_j\otimes e_{\pi(j)}$. Если два состояния запроса имеют разные ответы, то либо различаются первые указатели и есть координатный разрыв $r\kappa$, либо первые указатели совпадают, но отличается соответствующая запись таблицы, давая разрыв $r/N$. Следовательно, множества конечных состояний $S_c$ разных ответов разделены в $\ell_\infty$ на расстояние не менее $\delta=r\min(\kappa,1/N)$. Из $e^{\beta/\sqrt3}\ge2$ следует $\kappa\ge1/(N+1)$, поэтому $\delta\ge r/(N+1)$.
+
+Возьмём $L=M/2$ и $f_c(x)=\max(0,L(\delta/2-\mathrm{dist}_\infty(x,S_c)))$ в отдельной координате ответа. Расстояние до множества 1-липшицево в $\ell_\infty$, а $\|x-y\|_\infty\le\|x-y\|_2$, так что каждая координата $L$-липшицева в $\ell_2$. Положительные носители разных $f_c$ не пересекаются. В каждой точке положительна максимум одна координата; если у двух входов активны разные координаты, значение каждой из них не больше $L\|x-y\|_2$, и потому разность векторных выходов не больше $\sqrt2L\|x-y\|_2\le2L\|x-y\|_2$. Значит, $\Lip(f)\le M$. Добавим к состоянию запроса отдельный нулевой блок координат ответов, так что residual skip не меняет логиты ответа. На точке класса $c$ координата $c$ равна $L\delta/2$, а остальные нулевые, поэтому маржа $\gamma=L\delta/2=M\delta/4\ge MR/(4\sqrt3(N+1))$.
+
+Каждое $S_c$ конечно. Абсолютное значение, конечные максимумы/минимумы и положительная часть точно реализуются конечными ReLU-сетями; значит, так реализуется и расстояние $\mathrm{dist}_\infty(\cdot,S_c)$, а затем весь вектор $f$. Полученная сеть может быть экспоненциально большой по $n$, что допускается условием об произвольных ширине и глубине.
+\end{proof}
+
+Механизм: излом ReLU вычисляет <<И>> двух сигналов первого порядка ($\sim1/n$ каждый) с результатом того же порядка. Гладкая функция с ограниченной кривизной даёт лишь произведение, порядка $1/n^2$. Отсюда разделение классов по тому, как учитывается MLP.
+
+\begin{theorem}[2-hop с гладким MLP]\label{thm:smoothmlp} \leanprovedcheck\
+Пусть модель из $\Pcls$ устроена как в разделе <<Архитектура>>: в слое $\ell$ attention с $\norm{B}\le\beta_\ell$, $\norm{V}\le R_\ell$, затем $h^{(\ell)}_i=u_i+f_\ell(u_i)$. Положим $\tilde\rho_\ell=(1+HR_\ell)\rho_{\ell-1}$ и потребуем $f_\ell(0)=0$, а в шаре радиуса $\tilde\rho_\ell$~--- дважды гладкость и
+\[
+\norm{\nabla f_\ell}\le M_\ell,\qquad\norm{\nabla^2 f_\ell}\le M'_\ell .
+\]
+Пусть $\rho_\ell=(1+M_\ell)\tilde\rho_\ell$; остальные условия и обозначения ($\mu$, $\Delta_\ell=2\beta_\ell\rho_{\ell-1}^2$, $\abar$, $\mu\abar\le1$, позиции групп во второй половине в decoder)~--- как в лемме~\ref{lem:propag}. Тогда
+\[
+\norm{D_SD_T\,h^{(L)}_\istar}\;\le\;\theta_L\,\mu^2\abar^{2}.
+\]
+Здесь $\theta_L$ считается по слоям в два шага. Шаг attention~--- рекуррентность~\eqref{eq:rec} с $\rho_{\ell-1}$ нового вида; он переводит $(p,p',\theta)_{\ell-1}$ в $(\tilde p,\tilde p',\tilde\theta)_\ell$. Шаг MLP:
+\begin{equation}\label{eq:recmlp}
+p_\ell=(1+M_\ell)\,\tilde p_\ell,\qquad
+p'_\ell=(1+M_\ell)\,\tilde p'_\ell+2M'_\ell\,\tilde\rho_\ell\,\tilde p_\ell,\qquad
+\theta_\ell=(1+M_\ell)\,\tilde\theta_\ell+M'_\ell\,\tilde p_\ell^{\,2}.
+\end{equation}
+В частности, модель, решающая $\PC_n$, при условиях теоремы~\ref{thm:2hop} имеет маржу $\gamma\le8\,\theta_L\,e^{2\Delta_{\max}}/N^2$.
+\end{theorem}
+\begin{proof}
+Шаги~0--3 и шаг~4 доказательства леммы~\ref{lem:propag} касаются только attention и переносятся без изменений, если $\rho_{\ell-1}$~--- норма состояний на входе слоя. В шаге~0 теперь $\norm{u_i}\le\tilde\rho_\ell$ и $\norm{u_i+f_\ell(u_i)}\le(1+M_\ell)\tilde\rho_\ell=\rho_\ell$: здесь использованы $f_\ell(0)=0$ и оценка $\nabla f_\ell$ на отрезке от $0$ до $u_i$ внутри шара. Маска decoder: MLP действует в каждой позиции отдельно, поэтому позиции левее $\min(S\cup T)$ по-прежнему не меняются. Обозначим через $\tilde A,\tilde B,\tilde B',\tilde r$ разности состояний $u$ после attention, а через $\tilde P,\tilde Q',\tilde Q$ их оценки из шага~4; тривиально любая первая разность $u$ не больше $\tilde O=2\tilde\rho_\ell$. Добавляется один шаг.
+
+\paragraph{Шаг 4$'$: MLP.} В позиции $j$ имеем $h_j=u_j+f(u_j)$, и других позиций MLP не касается. Первая разность вдоль отрезка в шаре: $\norm{f(u^{10}_j)-f(u^{00}_j)}\le M\norm{\tilde A_j}$, поэтому $P_\ell\le(1+M)\tilde P$. Для смешанной разности применим тождество~\eqref{eq:four} к $G=f$ в одной позиции. Точки $u^{ab}_j$ и их выпуклые комбинации лежат в шаре радиуса $\tilde\rho_\ell$, поэтому
+\[
+\norm{D_SD_Th_j}\;\le\;(1+M)\,\norm{\tilde r_j}+M'\,\norm{\tilde A_j}\,\max\bigl(\norm{\tilde B_j},\norm{\tilde B'_j}\bigr).
+\]
+Вне групп обе первые разности не больше $\tilde P$, и $Q_\ell\le(1+M)\tilde Q+M'\tilde P^2$. В позиции $j\in S$ имеем $\norm{\tilde A_j}\le\tilde O$ и $\norm{\tilde B_j},\norm{\tilde B'_j}\le\tilde P$, откуда $Q'_\ell\le(1+M)\tilde Q'+M'\tilde O\tilde P$; для $j\in T$ симметрично. Подстановка $\tilde P\le\tilde p\,\mu\abar$, $\tilde Q'\le\tilde p'\mu\abar$, $\tilde Q\le\tilde\theta\mu^2\abar^2$ даёт ровно~\eqref{eq:recmlp}. Шаг~5 (индукция) без изменений.
+\end{proof}
+
+\paragraph{Роль MLP.} На порядок по $N$ MLP влияет только через слагаемое $M'\tilde P^2$: произведение двух первых разностей порядка $1/N$, умноженное на кривизну. Всё остальное MLP лишь растягивает в $1+M$ раз. У ReLU $M'=\infty$, и оценка пуста; это и есть механизм предложения~\ref{prop:lipmlp} и наклонов $-1{,}45\ldots-1{,}80$ в E5-MLP. При конечной кривизне закон $1/N^2$ сохраняется, в согласии с конструкцией \texttt{and\_gelu} (наклон $-2{,}4\ldots-3{,}1$).
+
+\paragraph{Константы для распространённых MLP} (в шаре радиуса $\tilde\rho$; $\sup|\mathrm{GELU}'|\le1{,}13$, $\sup|\mathrm{GELU}''|\le0{,}80$, $\sup|\mathrm{SiLU}'|\le1{,}1$, $\sup|\mathrm{SiLU}''|=0{,}5$):
+\begin{itemize}[leftmargin=*]
+\item GELU, $f(x)=W_2\,\mathrm{GELU}(W_1x+b_1)+b_2$: $M\le1{,}13\norm{W_1}\norm{W_2}$, $M'\le0{,}80\norm{W_2}\norm{W_1}^2$.
+\item SwiGLU, $f(x)=W_2\bigl(\mathrm{SiLU}(W_1x)\odot W_3x\bigr)$:
+\[
+M\le2{,}1\,\norm{W_1}\norm{W_2}\norm{W_3}\,\tilde\rho,\qquad M'\le\norm{W_1}\norm{W_2}\norm{W_3}\bigl(2{,}2+0{,}5\,\norm{W_1}\tilde\rho\bigr).
+\]
+Глобально эти величины не ограничены, поэтому оценки в шаре здесь существенны.
+\item ReLU: $M'=\infty$, теорема неприменима (предложение~\ref{prop:lipmlp}).
+\end{itemize}
+Если $f_\ell(0)\ne0$, к $\rho_\ell$ добавляется $\norm{f_\ell(0)}$, остальное не меняется. LayerNorm теоремой не покрыт: это отдельное гладкое отображение (вдали от нуля), которое можно добавить тем же шагом.
+
+\paragraph{Цена.} Нормы состояний растут в $(1+HR_\ell)(1+M_\ell)$ раз за слой, поэтому $\Delta_{\max}$ и множитель $e^{2\Delta_{\max}}$ больше, чем без MLP. Закон по $N$ от этого не меняется, но порог содержательности оценки сдвигается вверх.
+
+\begin{remark}[численная проверка]
+\numcheck\ (1)~Оценки $M$ и $M'$ для GELU и SwiGLU: на 600 случайных примерах в шаре отношение конечных разностей к оценке не больше $0{,}80$ и $0{,}63$ для GELU и $0{,}24$ и $0{,}30$ для SwiGLU. (2)~Рекуррентность~\eqref{eq:rec}+\eqref{eq:recmlp} на 144 случайных decoder-сетях ($L=H=2$, $d=8$, $N=32$--$128$, GELU и SwiGLU, $M\in\{0{,}5;1;2\}$): максимум отношения фактической величины к оценке $0{,}012$ для $P$, $4{,}7\cdot10^{-5}$ для $Q'$, $2{,}7\cdot10^{-5}$ для $Q$, $0{,}41$ для нормы состояний. (3)~Медиана $\norm{D_SD_Th_\istar}$ на $N=64$--$1024$ убывает с наклоном $-1{,}97$ для GELU и $-1{,}96$ для SwiGLU. Отдельный повтор только SwiGLU scaling-прогона (8 seed на каждое $N$) дал медианы $9{,}82\cdot10^{-5},3{,}45\cdot10^{-5},9{,}00\cdot10^{-6},1{,}66\cdot10^{-6},4{,}28\cdot10^{-7}$ и наклон $-1{,}960$ на $N=64$--$1024$; это воспроизводимый float64 эксперимент на выбранных случайных сетях, не доказательство worst-case теоремы. Код: \fileref{experiments/e5_mlp/check_l72_mlp.py}{check_l72_mlp.py}, \fileref{experiments/e5_mlp/swiglu_scaling.py}{swiglu_scaling.py}. Отдельное сравнение фактической смешанной разности с layerwise bound $16\theta_L e^{2\Delta}/N^2$ проведено в \texttt{swiglu\_bound\_compare.py}: для малонормированного режима условие на длину выполняется, bound превышает медиану примерно на $10^{10}$ при $N=1024$. Коэффициент $8$ относится к margin-выводу при условии решения PC, а не к норме смешанной разности. Это численная проверка выбранных сетей, не доказательство универсальной оценки; raw runs сохранены в \texttt{swiglu\_bound\_compare\_results.jsonl}. Разложение разрыва показывает, что $5{,}19$ десятичных порядка возникают при скаляризации $(p,p\prime,\theta)$ в envelope $E$, а ещё $5{,}26$ порядка остаются между координатной paper-рекуррентностью и наблюдаемой медианой. В малонормированном режиме явные curvature-члены дают около $2\%$ одношагового $A_i$; основные слагаемые относятся к attention recurrence. Это диагностическое float64-разложение, не новая теорема; см. \texttt{swiglu\_gap\_decomposition.py}.
+\end{remark}
+
+Открытый вопрос: ReLU-MLP полиномиальной ширины. Явная конструкция ширины $n^2$ <<указатель И таблица>> (код~--- режим \texttt{and} в E5-MLP) после масштабирования MLP до $\Lip=M$ даёт маржу $\sim n^{-3/2}$, пока $e^{2\Delta}\gg n$, и $\sim n^{-2}$ дальше. Множитель $\sqrt n$ теряется на ветвлении указателя по всем $n$ значениям. Наклон маржи по $n$ на $n=8$--$64$ (E5-MLP, 6 ноября): $-1{,}45$ при $\beta=6$ (локально до $-1{,}50$) и $-1{,}80$ при $\beta=2$ (локально до $-1{,}91$). Значит, уже ширины $n^2$ достаточно, чтобы ReLU-MLP обходил закон $1/n^2$. Открыто, обходит ли его ширина $O(n)$. Обход держится на изломе: та же конструкция с $\tau\,\mathrm{GELU}(z/\tau)$ при ограниченной кривизне $M'\le10$ убывает с наклоном $-2{,}4\ldots-3{,}1$ (E5-MLP, режим \texttt{and\_gelu}).
+
+
+\subsection{Оценка для конкретной сети}\label{sec:inst}
+
+Константы теорем~\ref{thm:2hop} и~\ref{thm:smoothmlp} в худшем случае могут быть пустыми на много порядков. Для фиксированной четвёрки можно строго уточнить оценки внимания, если отслеживать действие операторов на направления, реально порождённые четырьмя траекториями.
+
+\begin{proposition}[Направленные instance-константы для одной головы]
+Зафиксируем слой $\ell$, голову $h$ и четырёх входных состояний $x_j^{ab,\ell-1}$ в каждой позиции $j$. Положим
+\[
+X_{\ell,j}=\operatorname{conv}\{x_j^{ab,\ell-1}:ab\in\{00,10,01,11\}\},\qquad
+U_{\ell,j}=\operatorname{span}\{x_j^{ab,\ell-1}-x_j^{a'b',\ell-1}:ab,a'b'\}.
+\]
+Пусть $P_{\ell,j}$~--- ортогональная проекция на $U_{\ell,j}$. Определим для каждого слоя максимумы по головам и затронутым query/key-позициям:
+\begin{align*}
+\nu_\ell&=\max_{h,k,ab}\|V^{\ell h}x_k^{ab,\ell-1}\|,&
+ d_{V,\ell}&=\max_{h,k}\|V^{\ell h}|_{U_{\ell,k}}\|,\\
+\kappa_{k,\ell}&=\max_{h,j,k,ab}\|P_{\ell,j}A^{\ell h}x_k^{ab,\ell-1}\|,&
+\kappa_{q,\ell}&=\max_{h,j,k,ab}\|P_{\ell,k}(A^{\ell h})^\top x_j^{ab,\ell-1}\|,\\
+\chi_\ell&=\max_{h,j,k}\|P_{\ell,j}A^{\ell h}|_{U_{\ell,k}}\|.
+\end{align*}
+Здесь $A^{\ell h}$ задаёт билинейный логит $q^\top A^{\ell h}x$. Все эти величины конечны; операторные нормы ограничены не на всём пространстве, а только на фактических разностных подпространствах $U_{\ell,j}$.
+
+Для произвольных $v,v'\in U_{\ell,j}$ и $w,w'\in U_{\ell,k}$ прямые формулы (D1)--(D6) дают:
+\begin{align*}
+\text{(D1)}\quad&\|\partial_qo[v]\|\le2\nu_\ell\kappa_{k,\ell}\|v\|,\\
+\text{(D2)}\quad&\|\partial_{x_k}o[w]\|\le\alpha_k(d_{V,\ell}+2\nu_\ell\kappa_{q,\ell})\|w\|,\\
+\text{(D3)}\quad&\|\partial_q^2o[v,v']\|\le8\nu_\ell\kappa_{k,\ell}^2\|v\|\|v'\|,\\
+\text{(D4)}\quad&\|\partial_q\partial_{x_k}o[v,w]\|\le C_{4,\ell}\alpha_k\|v\|\|w\|,\\
+\text{(D5)}\quad&\|\partial_{x_k}^2o[w,w']\|\le C_{5,\ell}\alpha_k\|w\|\|w'\|,\\
+\text{(D6)}\quad&\|\partial_{x_k}\partial_{x_m}o[w,w']\|\le C_{6,\ell}\alpha_k\alpha_m\|w\|\|w'\|\quad(k\ne m),
+\end{align*}
+где
+\[
+C_{4,\ell}=2\kappa_{k,\ell}d_{V,\ell}+6\nu_\ell\kappa_{k,\ell}\kappa_{q,\ell}+2\nu_\ell\chi_\ell,\qquad
+C_{5,\ell}=2\kappa_{q,\ell}d_{V,\ell}+2\nu_\ell\kappa_{q,\ell}^2,\qquad
+C_{6,\ell}=2\kappa_{q,\ell}d_{V,\ell}+4\nu_\ell\kappa_{q,\ell}^2.
+\]
+Например, в (D4) три слагаемых оцениваются соответственно через $2\kappa_{k,\ell}(d_{V,\ell}+2\nu_\ell\kappa_{q,\ell})$, $2\nu_\ell\kappa_{k,\ell}\kappa_{q,\ell}$ и $2\nu_\ell\chi_\ell$, что и даёт $C_{4,\ell}$. В (D5)--(D6) используются $\|u_k-o\|\le2\nu_\ell$ и $\|u_k+u_m-2o\|\le4\nu_\ell$. В (D3), $|g_k-\bar g|\le2\kappa_{k,\ell}\|v\|$.
+
+Поэтому можно взять
+\[
+K'_{\ell,\mathrm{inst}}=\max\{2\nu_\ell\kappa_{k,\ell}+d_{V,\ell}+2\nu_\ell\kappa_{q,\ell},\;2d_{V,\ell}+4\nu_\ell\kappa_{q,\ell}\},\qquad
+K_{\ell,\mathrm{inst}}=\max\{8\nu_\ell\kappa_{k,\ell}^2,C_{4,\ell},2C_{5,\ell},2C_{6,\ell}\}.
+\]
+С этими константами сохраняются структурные оценки (G), (H), а значит и шаговая рекуррентность леммы~\ref{lem:propag}; в ней дополнительно заменяется $O_\ell=2\rho_\ell$ на фактический диаметр четырёх состояний $O_{\ell,\mathrm{inst}}=\max_{j,ab,a'b'}\|x_j^{ab,\ell}-x_j^{a'b',\ell}\|$. Для softmax-вес используется
+\[
+\bar\alpha_{\mathrm{inst}}=\max_{\ell,h,j\ge\min(S\cup T),k\in V_\ell(j)}\exp\!\left(\ell^{+,\ell h}_{jk}-\log\sum_{m\in V_\ell(j)}e^{\ell^{-,\ell h}_{jm}}\right),
+\]
+где $V_\ell(j)$~--- видимые ключи, а $\ell^\pm$~--- экстремумы 16 перекрёстных логитов на четырёх фактических состояниях. В частности, decoder denominator суммируется только по causal prefix. Если $\mu\bar\alpha_{\mathrm{inst}}\le1$, та же индукция даёт instance-specific bound на смешанную разность.
+
+Для smooth MLP на каждом слое дополнительно берутся локальные оценки $M_{\ell,\mathrm{inst}}$ и $M'_{\ell,\mathrm{inst}}$ на выпуклых оболочках четырёх post-attention состояний по каждой позиции. Four-point поверхность лежит в этой выпуклой оболочке; значит, эти локальные derivative caps достаточны для шага~4$'$. Это аналитическое instance-bound доказательство, но его пока нет в Lean. Численная таблица ниже пересчитана скриптом \texttt{certify\_directional.py} на 16 воспроизводимых четырёхточечных дизайнах для каждой строки. Restricted operator norms численно вычисляются в спектральной норме на SVD-базисе с rank threshold $d\epsilon\sigma_{\max}$. Для GELU вместо глобальных caps вычисляются локальные $M_{\ell,\mathrm{inst}},M'_{\ell,\mathrm{inst}}$: диапазоны pre-activation на выпуклой оболочке ограничиваются endpoint-значениями, а точные скалярные экстремумы $|\mathrm{GELU}'|$, $|\mathrm{GELU}''|$ на этих интервалах умножаются на restricted norm $\|W_1|_{U}\|$ и $\|W_2\|$. Вычисления выполнены в float64 и не являются interval-сертификацией или Lean-проверкой.
+\end{proposition}
+
+\paragraph{Разрыв с фактом.} Для каждой сети~--- четвёрка с наименьшей смешанной разностью из 16 (позиции групп во второй половине входа). Столбцы~--- во сколько раз оценка больше факта. <<Теорема>>~--- рекуррентность с номинальными константами; условие $\mu\abar\le1$ там не выполнено нигде, число формальное. <<$\abar_{\mathrm{inst}}$>>~--- заменён только вес позиции. <<По экземпляру>>~--- пересчитанный directional bound: restricted norms вычисляются спектрально на SVD rank-revealed bases; для GELU используются локальные derivative caps на выпуклой оболочке четырёх состояний. Результаты воспроизводимы по скрипту, но вычислены в float64 без interval-сертификации.
+\begin{center}
+{\small\begin{tabular}{@{}lrccccc@{}}
+\toprule
+сеть & $n$ & факт & теорема & $\abar_{\mathrm{inst}}$ & по экземпляру & $\abar_{\mathrm{inst}}N$ \\
+\midrule
+конструкция предл.~\ref{prop:F-free}, $\beta=2$ & 16 & $3{,}9\cdot10^{-3}$ & $10^{38}$ & $6{,}2\cdot10^{6}$ & $1{,}9\cdot10^{3}$ & $2{,}5$ \\
+ & 64 & $2{,}8\cdot10^{-4}$ & $10^{38}$ & $6{,}7\cdot10^{6}$ & $2{,}1\cdot10^{3}$ & $2{,}6$ \\
+то же, $\beta=R=0{,}5$ & 16 & $4{,}3\cdot10^{-5}$ & $10^{10}$ & $1{,}5\cdot10^{6}$ & $2{,}4\cdot10^{3}$ & $1{,}5$ \\
+ & 64 & $3{,}0\cdot10^{-6}$ & $10^{10}$ & $1{,}8\cdot10^{6}$ & $2{,}1\cdot10^{3}$ & $1{,}7$ \\
+случайная сеть, $\beta=2$ & 16 & $8{,}3\cdot10^{-5}$ & $10^{40}$ & $2{,}6\cdot10^{8}$ & $5{,}7\cdot10^{4}$ & $1{,}8$ \\
+ & 64 & $2{,}8\cdot10^{-6}$ & $10^{40}$ & $1{,}2\cdot10^{9}$ & $4{,}4\cdot10^{4}$ & $1{,}5$ \\
+то же, $\beta=R=0{,}5$ & 16 & $5{,}0\cdot10^{-6}$ & $10^{11}$ & $1{,}8\cdot10^{7}$ & $2{,}3\cdot10^{4}$ & $1{,}6$ \\
+ & 64 & $1{,}7\cdot10^{-7}$ & $10^{11}$ & $6{,}2\cdot10^{7}$ & $2{,}3\cdot10^{4}$ & $1{,}4$ \\
+\texttt{and\_gelu}, $\beta=2$, $M'=10$ & 16 & $1{,}5\cdot10^{-3}$ & $5\cdot10^{9}$ & $7{,}8\cdot10^{5}$ & $8{,}1\cdot10^{3}$ & $2{,}8$ \\
+ & 48 & $4{,}7\cdot10^{-5}$ & $2\cdot10^{10}$ & $3{,}6\cdot10^{6}$ & $4{,}4\cdot10^{4}$ & $3{,}0$ \\
+\texttt{and\_gelu}, $\beta=6$, $M'=10$ & 32 & $1{,}3\cdot10^{-3}$ & $10^{17}$ & $4{,}4\cdot10^{7}$ & $8{,}3\cdot10^{4}$ & $16{,}5$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+Сети: E5 (attention-only, $L=H=2$) и \texttt{and\_gelu} из E5-MLP. При $\beta=6$, $n=16$ условие $\mu\abar_{\mathrm{inst}}\le1$ не выполнено.
+
+\begin{itemize}[leftmargin=*]
+\item \emph{Пустоту теоремы почти целиком даёт худший диапазон логитов} $\Delta=2\beta\rho^2$, где $\rho$ растёт через residual. Оценка весов по экземпляру убирает от 4 до 31 порядка. У сетей с мягкими логитами $\abar_{\mathrm{inst}}N\approx1{,}3$--$3$, то есть экспоненты практически нет. У сети с острой избирательной головой ($\beta=6$) остаётся настоящий множитель: $\abar_{\mathrm{inst}}N\approx16$ при $N=33$, это $e^{\Delta}$ этой головы. Именно такой множитель гипотеза~\ref{conj:light} считает неизбежным.
+\item \emph{Directional-уточнение} уменьшает табличный gap примерно в $8$--$87$ раз относительно прежнего instance-расчёта. Gap всё ещё составляет около $2\cdot10^3$--$8\cdot10^4$; численный rank decision не interval-сертифицирован.
+\item \emph{Остаток.} Directional-расчёт даёт отношение примерно $2\cdot10^3$ для явной attention-конструкции, $2\cdot10^4$--$6\cdot10^4$ для случайных сетей и $8\cdot10^3$--$8\cdot10^4$ для \texttt{and\_gelu}. Это воспроизводимые float64-оценки с численным SVD rank decision, но не interval-сертификаты.
+\item \emph{Где остаток.} По directional step ratios attention-шаг завышает первую разность примерно в $3$--$25$ раз; смешанную разность в позиции запроса~--- в $6$--$13$ раз у конструкции и в $28$--$260$ раз у случайных сетей. GELU-шаг с локальными derivative caps завышает $Q$ примерно в $50$--$1000$ раз. Остальное~--- накопление худших первых разностей по слоям.
+\end{itemize}
+Для статьи: worst-case theorem доказана; directional instance table численно пересчитана и воспроизводима, но остаётся exploratory: float64-вычисления и численный SVD rank decision не дают interval-сертификации; instance-bound ещё не перенесён в Lean. Закон по $N$ этой таблицей не сертифицирован. Код и результаты: \fileref{experiments/e5_mlp/certify_directional.py}{certify_directional.py}, \fileref{experiments/e5_mlp/certify_directional_results.jsonl}{certify_directional_results.jsonl}.
+
+%======================================================================
+\section{Численные эксперименты}
+
+\paragraph{Роль экспериментов.} Первые E4/E5-прогоны были прежде всего
+попыткой \emph{найти контрпример}: E4 искал сеть/вход с маржой выше
+предсказания конструкции, а E5 включал оптимизацию смешанной разности
+\emph{против теоремы}. Это стресс-тесты и способ обнаружить ошибку в
+утверждении или недостающую предпосылку. Найденный и независимо
+перепроверенный контрпример способен опровергнуть утверждение; ненайденный контрпример его не
+доказывает, поскольку поиск конечен и эвристичен. Последующие проверки
+наклона по $N$ и сравнения констант отвечают на другие вопросы: согласуется ли
+выбранное семейство с ожидаемым масштабированием и насколько груба явная
+оценка. Их следует читать как эмпирическую поддержку/диагностику, отдельно от
+доказательства в тексте и Lean.
+
+\subsection{E4: поиск контрпримера к гипотезе~\ref{conj:P}}
+\textbf{Статус:} контрпример не найден, поддержка локальная.
+
+\paragraph{Постановка.} Класс $\Pcls$, attention-only decoder, $L=k$ слоёв, $H\in\{2,4\}$, $\beta=2$, $R=1$, $d=5n$, линейный readout $\norm{w_c}\le1$, $n\in\{8,16,32\}$. Нормы весов проецируются точно перед каждой оценкой. Эталон~--- конструкция предложения~\ref{prop:F-free} на всех $H/2$ парах голов. Две стратегии поиска:
+\begin{itemize}[leftmargin=*]
+\item \emph{warm}~--- конструкция плюс шум 0,3\% или 3\% и полировка худшей маржи;
+\item \emph{curr}~--- случайный старт, ограничения на нормы сначала в 4 раза слабее и сужаются до целевых.
+\end{itemize}
+Маржа везде~--- \textbf{худший случай}. Он ищется эвристически: $10^5$ случайных входов, структурированные $\pi$ и покоординатный спуск по $(\pi,s)$. Это верхняя оценка истинного худшего случая.
+
+\begin{center}
+\begin{tabular}{@{}rrcc@{}}
+\toprule
+$k$ & $n$ & маржа конструкции, $H=2$ / $4$ & лучший поиск / конструкция, $H=2$ / $4$ \\
+\midrule
+1 & 8  & $8{,}7\cdot10^{-2}$ / $1{,}75\cdot10^{-1}$ & 1,17 / 1,25 \\
+1 & 16 & $4{,}7\cdot10^{-2}$ / $9{,}3\cdot10^{-2}$ & 0,91 / 0,96 \\
+1 & 32 & $2{,}4\cdot10^{-2}$ / $4{,}9\cdot10^{-2}$ & 0,91 / 0,95 \\
+2 & 8  & $4{,}6\cdot10^{-3}$ / $1{,}8\cdot10^{-2}$ & 0,91 / 1,50 \\
+2 & 16 & $1{,}2\cdot10^{-3}$ / $5{,}0\cdot10^{-3}$ & 0,39 / 0,23 \\
+2 & 32 & $3{,}8\cdot10^{-4}$ / $1{,}5\cdot10^{-3}$ & не нашёл / не нашёл \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Что видно.}
+\begin{itemize}[leftmargin=*]
+\item Наклон маржи конструкции по $n$ равен $-0{,}98$ для одного шага и $-1{,}90\ldots-1{,}92$ для двух. Это ровно двойная оплата $\log n$, но для одной конструкции, а не нижняя оценка.
+\item Единственное превышение конструкции на двух шагах~--- в 1,5 раза при $n=8$, $H=4$. На одном шаге при тех же $n,H$ поиск тоже обгоняет конструкцию в 1,25 раза, а $1{,}25^2\approx1{,}56$. Вероятно, при малых $n$ конструкция неоптимальна в константе на каждом шаге, а двойная оплата сохраняется.
+\item На одном шаге warm даёт 91--96\% конструкции при всех $n$, так что поиск откалиброван. На двух шагах при $n\ge16$ поиск слабее конструкции, и E4 говорит только, что механизма лучше конструкции в её окрестности не найдено. Наклон по результатам поиска ($-3{,}4$ и $-5{,}0$) отражает деградацию оптимизатора, а не теорию.
+\item Стратегия curr при $n\ge16$ не решает даже один шаг.
+\end{itemize}
+
+\paragraph{Методический урок.} Минимум маржи по 2048 случайным $\pi$ сильно завышает результат на двух шагах: в 2--4 раза, а иногда он положителен там, где на подобранных входах модель ошибается. Так, <<сигнал контрпримера>> прошлого прогона (превышение в 3 раза при $n=8$) на худшем входе оказался ниже конструкции. Сравнивать с конструкцией можно только по худшему случаю. Конструкция предложения~\ref{prop:F-free} сокращает дистракторы точно, и её маржа от входа не зависит.
+
+\paragraph{Чего не хватает.} Нужен поиск, который на двух шагах при $n\ge16$ достигает хотя бы 50\% конструкции, и точки $n=64$. Отдельные кандидаты стоит сохранять и перепроверять большим бюджетом.
+
+Код и данные (папка \nolinkurl{experiments/gpu/}):
+\begin{itemize}[leftmargin=*,nosep]
+\item \fileref{experiments/gpu/global_search.py}{global_search.py}~--- поиск и функция \texttt{worstcase()};
+\item \fileref{experiments/gpu/analyze.py}{analyze.py}, \fileref{experiments/gpu/verify_worstcase.py}{verify_worstcase.py}~--- сводка и перепроверка худшего случая;
+\item \fileref{experiments/gpu/results_v3_wc.jsonl}{results_v3_wc.jsonl}~--- результаты.
+\end{itemize}
+
+\subsection{E5: проверка леммы~\ref{lem:propag}}
+\textbf{Статус:} согласуется с леммой; контрпример не найден.
+
+\paragraph{Постановка.} Измеряется сама величина из теоремы~\ref{thm:2hop}~--- смешанная разность $\norm{D_SD_Th}$ на четвёрке входов; маржа и readout не участвуют, поэтому оптимизатору проще, чем в E4. Класс $\Pzero$: decoder, $L=2$, $H=2$, $d=4n$--$5n$, нормы проецируются точно после каждого шага. Для каждой сети берётся \textbf{минимум по 512 случайным четвёркам}, потому что $\gamma\le\frac12\min\norm{D_SD_Th}$. Сравниваются: конструкция предложения~\ref{prop:F-free} (в $\Pcls$); та же конструкция с усилением $W_Q\sim n$, т.\,е. модель $\Fcls$,~--- контроль; 8 случайных сетей с нормами на границе ограничений; сеть, оптимизированная \textbf{против теоремы} (Adam максимизирует мягкий минимум $\norm{D_SD_Th}$ по четвёркам, 2 случайных старта).
+
+\begin{center}
+{\small\setlength{\tabcolsep}{4pt}\begin{tabular}{@{}rccccc@{}}
+\toprule
+& \multicolumn{2}{c}{$\Pcls$, $\beta=2$, $R=1$} & \multicolumn{2}{c}{$\Pcls$, $\beta=R=0{,}5$} & $\Fcls$ \\
+\cmidrule(lr){2-3}\cmidrule(lr){4-5}
+$n$ & конструкция & против теоремы & конструкция & против теоремы & контроль \\
+\midrule
+8  & $1{,}3\cdot10^{-2}$ & $6{,}8\cdot10^{-2}$ & $1{,}5\cdot10^{-4}$ & $3{,}1\cdot10^{-3}$ & $2{,}3\cdot10^{-1}$ \\
+16 & $3{,}9\cdot10^{-3}$ & $8{,}6\cdot10^{-3}$ & $4{,}3\cdot10^{-5}$ & $4{,}6\cdot10^{-4}$ & $1{,}3\cdot10^{-1}$ \\
+32 & $1{,}1\cdot10^{-3}$ & $3{,}5\cdot10^{-3}$ & $1{,}1\cdot10^{-5}$ & $1{,}5\cdot10^{-4}$ & $7{,}0\cdot10^{-2}$ \\
+64 & $2{,}8\cdot10^{-4}$ & $3{,}0\cdot10^{-4}$ & $3{,}0\cdot10^{-6}$ & $2{,}7\cdot10^{-5}$ & $3{,}6\cdot10^{-2}$ \\
+\midrule
+наклон 8$\to$64 & $-1{,}84$ & $-2{,}61$ & $-1{,}89$ & $-2{,}28$ & $-0{,}88$ \\
+\bottomrule
+\end{tabular}}
+
+\smallskip
+{\small Минимум $\norm{D_SD_Th}$ по 512 четвёркам. Столбец $\Fcls$: $\beta=2$, $R=1$, диапазон логитов слоя~2 равен~1. Локальный наклон конструкции между $n=32$ и $64$~--- $-1{,}93\ldots-1{,}95$, у $\Fcls$~--- $-0{,}94$. У случайных сетей наклон минимума от $-2{,}2$ до $-2{,}8$.}
+\end{center}
+
+\paragraph{Что видно.}
+\begin{itemize}[leftmargin=*]
+\item Конструкция в $\Pcls$ выходит на $1/n^2$, модель $\Fcls$~--- на $1/n$. Именно это различие предсказывает теорема: в $\Fcls$ производная логитов по запросу не ограничена.
+\item Сеть, оптимизированная против теоремы, превышает конструкцию по константе~--- до 9 раз при $\beta=0{,}5$, где конструкция использует только половину диапазона логитов,~--- но убывает не медленнее $1/n^2$: наклон от $n=8$ до $64$ равен $-2{,}6$ и $-2{,}3$. Локальные наклоны $-1{,}3\ldots-1{,}6$ в середине диапазона~--- переходный режим и шум оптимизации.
+\item Механизма, у которого смешанная разность на худшей четвёрке убывала бы как $1/n$, не найдено.
+\end{itemize}
+
+\paragraph{Ограничения.}
+\begin{itemize}[leftmargin=*]
+\item Оптимизатор с ростом $n$ слабеет: при $\beta=2$, $n=64$ он лишь сравнялся с конструкцией, поэтому наклон $-2{,}6$ частично отражает оптимизатор, а не теорию.
+\item Проверены только $L=2$, $H=2$, attention-only, факторизованные эмбеддинги. MLP с изломами не проверялись (см. E5-MLP ниже).
+\item Первый запуск с максимумом по четвёркам вместо минимума давал смешанные разности порядка~1 при $\beta=2$. Это не противоречит лемме: для нижней оценки достаточно одной четвёрки с малой смешанной разностью, а максимум по четвёркам не важен. Кроме того, константа $e^{2\Dbar}$ при $n\le64$ и $\beta=2$ огромна, и в этом режиме оценка ничего не ограничивает.
+\end{itemize}
+
+Код и логи (папка \nolinkurl{experiments/e5/}): \fileref{experiments/e5/mixed_diff.py}{mixed_diff.py}, \fileref{experiments/e5/run_b2.log}{run_b2.log}, \fileref{experiments/e5/run_b05.log}{run_b05.log}.
+
+\subsection{E5-MLP: MLP и закон $1/n^2$ (6 ноября)}
+\textbf{Статус:} явная ReLU-конструкция ширины $n^2$ убывает медленнее $1/n^2$~--- \numcheck; та же конструкция, сглаженная GELU при ограниченной кривизне, убывает быстрее $1/n^2$~--- \numcheck, в согласии с теоремой~\ref{thm:smoothmlp} (одно семейство конструкций; сама теорема даёт оценку для худшего случая).
+
+\paragraph{Постановка.} Та же смешанная разность, что в E5, но с MLP-блоками $h\leftarrow h+W_2\,\mathrm{act}(W_1h+b_1)$ при $\Lip\le M=1$. Сравниваются ReLU (кривизна не ограничена), GELU (кривизна ограничена, оценка $0{,}63$) и attention-only. Два режима:
+\begin{itemize}[leftmargin=*]
+\item \texttt{and}~--- явная конструкция <<указатель И таблица>> из открытого вопроса выше: один слой attention, 3 головы, ReLU-MLP ширины $n^2$, эмбеддинги пар $(j,\pi(j))$. Сырая маржа $1/\sqrt3\approx0{,}577$ при любом $n$; затем MLP масштабируется до $\Lip=1$.
+\item \texttt{adv}~--- сеть, оптимизированная против теоремы, как в E5: $L=2$, факторизованные эмбеддинги, случайный старт, минимум по 512 четвёркам.
+\end{itemize}
+Прогон на M2 Max (CPU, float64), $n=8$--$64$, около 40 минут.
+
+\paragraph{Явная конструкция (\texttt{and}).}
+\begin{center}
+{\small\begin{tabular}{@{}rcc@{}}
+\toprule
+$n$ & маржа после масштабирования, $\beta=2$ & то же, $\beta=6$ \\
+\midrule
+8  & $1{,}2\cdot10^{-2}$ & $2{,}1\cdot10^{-2}$ \\
+16 & $3{,}7\cdot10^{-3}$ & $8{,}0\cdot10^{-3}$ \\
+24 & $1{,}8\cdot10^{-3}$ & $4{,}4\cdot10^{-3}$ \\
+32 & $1{,}0\cdot10^{-3}$ & $2{,}9\cdot10^{-3}$ \\
+48 & $4{,}9\cdot10^{-4}$ & $1{,}6\cdot10^{-3}$ \\
+64 & $2{,}8\cdot10^{-4}$ & $1{,}0\cdot10^{-3}$ \\
+\midrule
+наклон 8$\to$64 & $-1{,}80$ & $-1{,}45$ \\
+локальные наклоны & $-1{,}70\to-1{,}91$ & $-1{,}40\to-1{,}50$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+$\min\norm{D_SD_Th}$ после масштабирования ведёт себя так же, с постоянным множителем около 2,8. Наклоны совпадают с прогоном в контейнере ($-1{,}78$ и $-1{,}44$). Они согласуются с теорией: пока $e^{2\Delta}\gg n$, маржа $\sim n^{-3/2}$ (при $\beta=6$ локальный наклон выходит ровно на $-1{,}50$); при $\beta=2$ этот режим кончается, и локальный наклон уходит к $-2$. Это численное подтверждение того, что ReLU-MLP \emph{полиномиальной} ширины уже обходит закон $1/n^2$ леммы~\ref{lem:propag}.
+
+\paragraph{Сеть против теоремы (\texttt{adv}).} Наклоны $\min\norm{D_SD_Th}$ по $n$ от 8 до 64:
+\begin{center}
+{\small\begin{tabular}{@{}lccc@{}}
+\toprule
+& ReLU & GELU & attention-only \\
+\midrule
+$\beta=2$, $R=1$ & $-3{,}50$ & $-2{,}80$ & $-3{,}13$ \\
+$\beta=R=0{,}5$ & $-4{,}78$ & $-3{,}29$ & $-2{,}21$ \\
+\bottomrule
+\end{tabular}}
+\end{center}
+Ожидаемой картины (ReLU положе $-2$, GELU и attention-only около $-2$) нет, и этот режим \textbf{неинформативен}: оптимизатор не находит механизм ReLU.
+\begin{itemize}[leftmargin=*]
+\item ReLU-сети убывают быстрее всех. При $n=64$, $\beta=2$ у них $\min\norm{D_SD_Th}=6\cdot10^{-6}$, а у явной конструкции $8\cdot10^{-4}$~--- в 130 раз больше.
+\item Даже attention-only здесь слабее, чем оптимизатор E5: $5{,}0\cdot10^{-5}$ против $3{,}0\cdot10^{-4}$ при $n=64$, $\beta=2$. Локальные наклоны скачут от $-0{,}16$ до $-6{,}25$~--- это шум оптимизации.
+\item Эмбеддинги в \texttt{adv} факторизованные, а конструкция \texttt{and} использует таблицу пар $(j,\pi(j))$. Возможно, механизм <<И>> в таком классе входов недоступен вовсе.
+\end{itemize}
+Поэтому быстрое убывание у GELU в этом режиме ничего не добавляет к теореме~\ref{thm:smoothmlp}.
+
+\paragraph{Конструкция \texttt{and} с GELU (\texttt{and\_gelu}).} В конструкции \texttt{and} скрытый нейрон $\mathrm{ReLU}(z)$ заменён на $\tau\,\mathrm{GELU}(z/\tau)$: при $\tau\to0$ это ReLU, при большом $\tau$~--- гладкая функция. Липшицевость от $\tau$ не зависит, а кривизна после масштабирования MLP до $\Lip=M=1$ равна $M'\approx0{,}80\,\norm{W_1}/(1{,}13\,\tau)$; $\norm{W_1}$ растёт с $n$. Два режима: фиксированная температура $\tau/r\in\{0{,}1;1\}$ ($r=R/\sqrt3$~--- масштаб сигнала) и фиксированный бюджет кривизны $M'\in\{1,10,100,1000\}$, при котором $\tau$ растёт вместе с $\norm{W_1}$. Проверка: при $\tau/r=0{,}01$ маржа совпадает с ReLU, делённой на $1{,}13$, а вычисленная кривизна~--- с заданной. Наклоны $\min\norm{D_SD_Th}$ по $n$ от 8 до 64:
+\begin{center}
+{\small\begin{tabular}{@{}lcc@{}}
+\toprule
+режим & $\beta=2$ & $\beta=6$ \\
+\midrule
+ReLU (таблица выше) & $-1{,}80$ & $-1{,}45$ \\
+$\tau/r=0{,}1$ и $1$ & $-1{,}80$ & $-1{,}45$ \\
+$M'=1000$ & $-1{,}80$ & $-1{,}45$ \\
+$M'=100$ & $-2{,}48$ (локально $-1{,}75\to-3{,}25$) & $-1{,}56$ (локально $-1{,}40\to-2{,}02$) \\
+$M'=10$ & $\mathbf{-3{,}09}$ & $\mathbf{-2{,}35}$ \\
+$M'=1$ & $\mathbf{-3{,}11}$ (локально $-2{,}89\to-3{,}32$) & $\mathbf{-2{,}40}$ (локально $-2{,}29\to-2{,}50$) \\
+\bottomrule
+\end{tabular}}
+\end{center}
+\begin{itemize}[leftmargin=*]
+\item Обход закона $1/n^2$ целиком держится на изломе. При фиксированной температуре кривизна растёт с $n$, и сглаженная конструкция ведёт себя как ReLU.
+\item При ограниченной кривизне ($M'=1,10$) наклон круче $-2$: медленнее attention-only закона конструкция не убывает. Наклон круче $-2$, скорее всего, означает, что сглаженное <<И>> при ограниченной кривизне просто неоптимально.
+\item При $M'=100$ виден переход: пока $\tau<r$, конструкция работает как ReLU; когда с ростом $n$ температура проходит через $r$, локальный наклон уходит к $-2$ и круче. При $M'=1000$ до $n=64$ выполнено $\tau/r\le0{,}31$, и переход ещё не наступил.
+\item При $M'\le10$ сама маржа отрицательна при всех $n$: линейная часть GELU сдвигает её на число прообразов $c$. В смешанной разности этот сдвиг сокращается точно, поэтому основная величина здесь~--- $\min\norm{D_SD_Th}$ как верхняя оценка маржи.
+\end{itemize}
+Это согласуется с теоремой~\ref{thm:smoothmlp}: она даёт $O(1/N^2)$ для любой сети с ограниченной кривизной, а здесь одно семейство конструкций эту оценку не превышает.
+
+\paragraph{Сравнение с явной оценкой теоремы~\ref{thm:smoothmlp}.} Для сети \texttt{and\_gelu} параметры теоремы известны точно: $L=1$, $H=3$, $\rho_0=1$, $\max\norm{A}=\beta$, $R=1$, $M=1$, $M'$~--- бюджет кривизны. Из~\eqref{eq:rec} и~\eqref{eq:recmlp} при $L=1$: $\theta_1=(1+M)\cdot40HK_1\rho_0^2+M'(HK'_1O_0)^2$, то есть $9600+3600M'$ при $\beta=2$ и $74880+24336M'$ при $\beta=6$. Прогон: $n=8$--$64$, $M'\in\{0{,}1;1;3;10;30;100;1000\}$, 64 четвёрки; значения при $M'=1,10,100,1000$ совпадают с \texttt{and\_gelu} до всех знаков.
+\begin{itemize}[leftmargin=*]
+\item \emph{Количественно оценка пустая.} В формулировке теоремы ($\Delta=2\beta\rho_0^2$, $\abar=2e^\Delta/N$) условие $\mu\abar\le1$ не выполнено ни в одной точке ($\mu\abar=3{,}4\ldots7\cdot10^4$); оно наступает при $N\ge4e^{2\beta}$, то есть $N\gtrsim220$ при $\beta=2$ и $N\gtrsim6{,}5\cdot10^5$ при $\beta=6$. Уточнение под эту сеть (вне теоремы): настоящий разброс логитов $\Delta=\beta/\sqrt3$ и $\abar=e^\Delta/N$ (при $L=1$ важна только позиция запроса, а она видит все $N$ позиций). Тогда условие выполнено при $\beta=2$ для всех $n$, при $\beta=6$~--- с $n=64$, но оценка равна $95\ldots2\cdot10^9$, а тривиальная $4\max\norm h\approx4$. Отношение измеренного к уточнённой оценке $10^{-11}\ldots5\cdot10^{-7}$.
+\item \emph{Откуда разрыв} (пример: $\beta=2$, $n=64$, $M'=1$, всего $\approx8\cdot10^{10}$): $e^{2\Delta}$ при $\Delta=2\beta$ вместо $\beta/\sqrt3$~--- $\approx300$; множитель decoder~--- 4; константа $\theta_1\approx1{,}3\cdot10^4$ и разница в порядке по $N$~--- $\approx7\cdot10^7$.
+\item \emph{Структурно совпадение точное.} Вклады attention, зависящие только от $S$ или только от $T$, входят в состояние линейно и сокращаются, поэтому полная смешанная разность совпадает с разностью в блоке ответа до всех знаков: вся она~--- от MLP. При $\tau\gg r$ она строго пропорциональна $M'$ (при $\beta=2$, $n=64$~--- $1{,}80\cdot10^{-7}$ на единицу $M'$ для всех $M'$ от $0{,}1$ до $30$). Это форма слагаемого $M'\tilde p^{\,2}$ в~\eqref{eq:recmlp}. При $\tau\lesssim r$ (большие $M'$, малые $n$) разность насыщается на значении ReLU.
+\item \emph{Коэффициент при $M'$ убывает быстрее $1/N^2$:} наклон около $-3$ при $\beta=2$ и $-2{,}4$ при $\beta=6$. Эвристика (не доказано): при фиксированной кривизне $\tau\propto\norm{W_1}$, и разность ведёт себя как $M'/\norm{W_1}^2$; в конструкции $\norm{W_1}\sim N^{3/2}$, пока $N\gg e^\Delta$,~--- та же потеря $\sqrt n$ на ветвлении указателя, что даёт $n^{-3/2}$ у ReLU. Отсюда $N^{-3}$. При $\beta=6$ ($e^\Delta\approx32$) этот режим наступает только к концу диапазона.
+\end{itemize}
+Вывод: закон $1/N^2$ и роль кривизны подтверждаются, абсолютные константы теоремы для этой сети непригодны (оценка выше тривиальной). Главный рычаг для их улучшения~--- заменить $\Delta=2\beta\rho^2$ реальным разбросом логитов. Код и лог: \fileref{experiments/e5_mlp/compare_bound_gelu.py}{compare_bound_gelu.py}, \fileref{experiments/e5_mlp/compare_bound_gelu.log}{compare_bound_gelu.log}.
+
+\paragraph{Что ещё полезно проверить.}
+\begin{itemize}[leftmargin=*]
+\item \emph{Сделано:} конструкция \texttt{and} с GELU при ограниченной кривизне~--- наклон $-2{,}4\ldots-3{,}1$, круче $-2$ (абзац выше).
+\item Режим \texttt{adv} с тёплым стартом от конструкции \texttt{and} и на эмбеддингах пар~--- как warm в E4.
+\item Ширина скрытого слоя как параметр ($n$, $n^2$): с какой ширины ReLU обходит $1/n^2$.
+\end{itemize}
+
+\paragraph{Код и данные} (папка \nolinkurl{experiments/e5_mlp/}): \fileref{experiments/e5_mlp/e5_mlp.py}{e5_mlp.py}, инструкция~--- \fileref{experiments/e5_mlp/README_e5_mlp.md}{README_e5_mlp.md}, результаты~--- \fileref{experiments/e5_mlp/e5_mlp_results.jsonl}{e5_mlp_results.jsonl}.
+
+\subsection{Практическое следствие предложения~\ref{prop:F-free}}
+\conj\ Нормировка запроса перед вниманием (QK-norm, pre-LN) делает то же, что большая норма $W_Q$: растягивает ослабленный сигнал до единичного, не тратя норму весов. Если теория верна, модели с QK-norm должны платить за multi-hop на длинном контексте меньше, чем модели без неё, при том же weight decay. Это проверяемо в эксперименте E3. Та же логика объясняет, почему blowup LayerNorm у Hahn \& Rofin работает как <<бесплатное>> усиление.
+
+%======================================================================
+\section{Квантование и точность}
+
+Квантование добавляется только после того, как граница для непрерывной модели известна (порядок предложил рецензент).
+
+\paragraph{Квантователь.} $Q_p(z)=2^{-p}\operatorname{round}(2^pz)$ покоординатно. Применяется к выходу каждой головы $a_i^h$ (до $W_O$) и к выходу каждого MLP. Веса и сам softmax считаются точно. Реальные FP-форматы (экспонента, точность накопления)~--- отдельная ступень.
+
+\setcounter{lemma}{4}
+\begin{proposition}[достаточная точность]\label{prop:prec} \sketch\
+Конструкция предложения~\ref{prop:contrast} с квантованными головами сохраняет маржу порядка $R\,\kappa_N(\Delta)$, если
+\[
+p\;\ge\;\log_2\frac{e^{\Delta}+n}{e^{\Delta}-1}\;+\;\tfrac12\log_2 d_v\;+\;O(1).
+\]
+\end{proposition}
+Идея: ошибка округления двух голов не больше $\sqrt{d_v}\,2^{-p}$ по норме, а полезный сигнал имеет порядок $\kappa$. Сдвиг $\frac12\log_2d_v=2{,}5$ бита при $d_v=32$ согласуется с наблюдением в E1 (сдвиг около 2 бит).
+
+\begin{conjecture}[необходимая точность]\label{conj:prec} \conj\
+Любая модель из $\Fcls$ с квантованными головами для $\AR_n$ требует $p\ge\log_2(n/e^\Delta)-O(1)$.
+\end{conjecture}
+Лемма~B напрямую не работает: малое изменение входа вблизи границы округления меняет выход на целый шаг $2^{-p}$. Нужен счётный аргумент: сколько различимых квантованных выходов доступно в шаре радиуса $4R\eps$ и сколько их требуется.
+
+\paragraph{Связь с композицией.} В предложении~\ref{prop:F-free} сигнал первого шага имеет амплитуду $\kappa$ и должен пережить округление. Отложенное усиление превращается в требование к точности, а раннее усиление через MLP это требование сбрасывает. Это кандидат на отдельный результат об обмене <<точность на усиление>>.
+
+%======================================================================
+%======================================================================
+\section{Связанные работы и новизна}\label{sec:lit}
+Проверка 5 ноября: arXiv, ICLR/ICML/NeurIPS 2025--2026. Поиск не исчерпывающий; перед подачей повторить.
+
+\paragraph{Одно извлечение~--- известно.}
+\begin{itemize}[leftmargin=*]
+\item Hahn (TACL 2020): при ограниченных весах влияние одного входного токена на выход $O(1/n)$~--- это наша лемма~B.
+\item Veličković, Perivolaropoulos, Barbero, Pascanu, \href{https://arxiv.org/abs/2410.01104}{<<Softmax is not enough>>} (ICML 2025): при разбросе логитов $\delta$ вес позиции $\le e^{\delta}/n$, а $\delta\le2\norm{Q}\norm{K}\norm{y}\max\norm{x_i}$ (их предложение~3.1). Это наша лемма~A и учёт по нормам.
+\item Mudarisov и др., \href{https://arxiv.org/abs/2508.17821}{NeurIPS 2025}: те же границы весов через $\norm q\norm k$.
+\item Масштаб логитов $\sim\log n$ для избирательности: Chiang, Cholak (\href{https://arxiv.org/abs/2202.12172}{2022}); Nakanishi, SSMax (\href{https://arxiv.org/abs/2501.19399}{2025}); Chen, Lin, Polyanskiy, Rigollet (\href{https://arxiv.org/abs/2510.05554}{ICLR 2026}); предельные законы одной головы~--- Bruno и др. (\href{https://arxiv.org/abs/2605.08505}{2026}).
+\end{itemize}
+Вывод: в статье леммы A--D и предложение~\ref{prop:contrast} с оценкой $\Theta(e^\Delta/n)$ подаются как предварительные сведения со ссылками, а не как вклад.
+
+\paragraph{Композиция в битовой модели.} Это другая ось. Сюда относятся работы Peng, Narayanan, Papadimitriou (2024); Sanford, Hsu, Telgarsky (NeurIPS 2023; ICML 2024: $k$-hop за $\log k$ слоёв); Chen, Peng, Wu (\href{https://arxiv.org/abs/2412.02975}{2024}: decoder из $L$ слоёв не делает $L$-кратную композицию при малой размерности); Eitan, Yehudai, Maron (\href{https://arxiv.org/abs/2610.25250}{2026}, гибридные блоки). Ресурс у них~--- размерность и точность; у нас~--- нормы и маржа при достаточной глубине. Конфликта нет, но в статье это надо сказать явно.
+
+\paragraph{Ближайшее к нашей теме.} У Veličković и др. в приложении~C глубина обсуждается качественно: residual и матрицы $Q,K$ могут заново усилить разброс логитов после рассеяния. Это механизм нашего предложения~\ref{prop:F-free}. Количественного ответа, сколько стоит повторное усиление по нормам, там нет; теорема~\ref{thm:2hop}~--- такой ответ для attention-only моделей. Методологически близки работы, считающие нормы ресурсом: Shaffy и др. (\href{https://arxiv.org/abs/2610.16653}{2026}, норменный бюджет счёта для одной головы), Yehudai и др. (2024, липшицевость растёт с длиной), Edelman и др. (ICML 2022, норменные оценки ёмкости).
+
+\paragraph{Не найдено.} Оценок маржи многошаговой композиции при ограниченных нормах и техники смешанных разностей для трансформеров. Отсюда вклад статьи: предложение~\ref{prop:F-free} (в $\Fcls$ композиция бесплатна), теорема~\ref{thm:2hop} (в $\Pzero$ каждый шаг платит), предложение~\ref{prop:lipmlp} и теорема~\ref{thm:smoothmlp} (липшицевого MLP мало, ограниченной кривизны достаточно) и эксперименты E4, E5, E5-MLP.
+
+\section{Решения для Gate 1}\label{sec:gate1}
+
+До 17 ноября нужно принять девять решений. Таблица обновлена 6 ноября: строки 6--9 отражают теоремы~\ref{thm:2hop}, \ref{thm:smoothmlp}, предложение~\ref{prop:lipmlp}, раздел~\ref{sec:lit} и оценку для конкретной сети (раздел~\ref{sec:inst}).
+
+\begin{center}
+\begin{tabularx}{\textwidth}{@{}>{\raggedright\arraybackslash}p{3cm}>{\raggedright\arraybackslash}p{3.2cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}X@{}}
+\toprule
+Решение & Варианты & Рекомендация & Почему \\
+\midrule
+Учёт ресурса логитов & $\Fcls$ (диапазон $\Delta$) / $\Pcls$ (норма $\beta$) & $\Pcls$ для композиции, $\Fcls$ для одного извлечения & в $\Fcls$ усиление переиспользуется (предл.~\ref{prop:F-free}) \\
+LayerNorm / QK-norm & нет / с локальным blowup & нет в первой статье; QK-norm~--- как предсказание для E3 & нормировка~--- бесплатное усиление и ломает учёт \\
+Readout & линейный, $\norm{w_c}\le1$ / с MLP & линейный, норма $\le1$ & иначе маржа масштабируется бесплатно \\
+Норма & $\ell_2$ / $\ell_\infty$ & $\ell_2$ и спектральные нормы матриц & совпадает с weight decay и spectral norm \\
+Первая архитектура для 2-hop & encoder / decoder & decoder, запрос в конце & нет pointer doubling~--- проще доказательство \\
+Класс для первой нижней оценки 2-hop & attention-only / с MLP & attention-only (теорема~\ref{thm:2hop}) и MLP с ограниченной кривизной (теорема~\ref{thm:smoothmlp}) & обе доказаны (ждут внешней проверки); MLP меняет порядок по $N$ только через кривизну \\
+Ограничение MLP в $\Pcls$ & только $\Lip$ / $\Lip$ и кривизна / $\Lip$ и ширина & $\Lip$ и кривизна, в шаре радиуса $\tilde\rho$ & одной липшицевости мало (предложение~\ref{prop:lipmlp}); кривизна покрывает GELU и SwiGLU; с шириной вопрос открыт (ширина $n^2$ даёт $n^{-3/2}$) \\
+Одно извлечение в статье & вклад / вводная часть & вводная часть со ссылками, не вклад & уже известно: Hahn 2020, Veličković и др. 2025 (раздел~\ref{sec:lit}) \\
+Как подавать константы & только худший случай / оценка для конкретной сети & worst-case theorem; analytic instance-bound; Lean transfer pending & worst-case константы велики; instance-bound использует restricted directional norms (раздел~\ref{sec:inst}) \\
+\bottomrule
+\end{tabularx}
+\end{center}
+
+\subsection*{Следующие шаги}
+\begin{itemize}[leftmargin=2em]
+\todo Перепроверить константы в предложении~\ref{prop:contrast} и следствии к нему.
+\todo Закрыть разрыв $e^\Delta$ / $(e^\Delta-1)$ при малых $\Delta$ аргументом обмена значений.
+\done Сформулировать гипотезу~\ref{conj:P} точно для attention-only decoder: теорема~\ref{thm:2hop} (лемма~\ref{lem:propag} доказана, ждёт внешней проверки).
+\todo Проверить лемму~\ref{lem:onehead} и конструкцию из четырёх входов (Таня).
+\done Лемма~\ref{lem:propag} записана строго: оценки (D1)--(D6), тождество для четырёх точек и рекуррентность для констант. Закрыты четыре замечания к наброску и маска decoder.
+\todo Внешняя проверка леммы~\ref{lem:propag} (соавтор): шаги~0--5 и константы.
+\done Явная рекурсия и явная оценка для $C_L$; по глубине доминирует $e^{2\Delta_{\max}}$, а не $\theta_L$.
+\done Численная проверка леммы~\ref{lem:propag} (E5): наклон смешанной разности $\approx-2$ в $\Pcls$ и $\approx-1$ в $\Fcls$.
+\done Гипотеза~\ref{conj:light}, шаг 1: лемма~\ref{lem:prod}, оценка в форме $\eta_S\eta_T$; гипотеза сводится к выбору лёгких $t_1,t_2$.
+\done Гипотеза~\ref{conj:light}, шаг 2: лемма~\ref{lem:paths} (влияние путей) и лемма~\ref{lem:avg} (усреднение по $t_1,t_2$): вес на $T$ заменён на $2/|U|$.
+\todo Гипотеза~\ref{conj:stable}: суммы строк $r_\ell$ без экспоненты; уточнить множитель $e^{\Delta_1}$ в гипотезе~\ref{conj:light} (набросок с <<полосой>> довести до примера или опровергнуть).
+\todo Гипотеза~\ref{conj:khop}: смешанные разности $k$-го порядка для $k$-hop.
+\done Запустить E5-MLP на M2 Max: явная ReLU-конструкция ширины $n^2$ даёт наклон $-1{,}45$\ldots$-1{,}80$, медленнее $1/n^2$; режим \texttt{adv} неинформативен.
+\done E5-MLP, конструкция \texttt{and} с GELU вместо ReLU: при ограниченной кривизне наклон $-2{,}4\ldots-3{,}1$, круче $-2$; при фиксированной температуре~--- как ReLU.
+\todo E5-MLP, режим \texttt{adv} с тёплым стартом от конструкции \texttt{and}, на эмбеддингах пар и с шириной скрытого слоя как параметром.
+\done Теорема~\ref{thm:smoothmlp}: лемма~\ref{lem:propag} перенесена на MLP с ограниченной кривизной (GELU, SwiGLU); численная проверка~--- \nolinkurl{check_l72_mlp.py}. В Lean формализованы абстрактная smooth-MLP теорема и SwiGLU-специализация; GELU-специализация пока не формализована.
+\todo После публикации провести внешнюю проверку теоремы~\ref{thm:smoothmlp} (включая шаг~4$'$ и SwiGLU bounds); отдельно формализовать GELU constants, если GELU остаётся заявленной Lean-веткой.
+\done Сравнение \texttt{and\_gelu} с явной оценкой теоремы~\ref{thm:smoothmlp}: структура (линейность по $M'$) совпадает, константы пустые на $7$--$17$ порядков.
+\todo Перенести направленные instance-оценки (D1)--(D6) в Lean; текущий float64 directional-пересчёт воспроизводим, но не interval-сертифицирован.
+\todo Сократить остаток $10^4$: где шаг attention для смешанной разности завышает больше всего (у случайных сетей в 700--7000 раз за слой).
+\todo Решить, как ограничивать MLP в классе $\Pcls$ (кривизна или ширина): предложение~\ref{prop:lipmlp} показывает, что липшицевости мало.
+\done Численный поиск контрпримера в $\Pcls$ на малых $n$ ($n\le32$): не найден (E4).
+\todo Поиск, который на двух шагах при $n\ge16$ достигает $\ge50\%$ конструкции, и точки $n=64$.
+\done Учесть рост норм состояний $\rho_\ell$ через residual: в лемме~\ref{lem:propag} (множитель $e^{2\Delta_{\max}}$, $\Delta_2=2\beta\rho_1^2$); снятие этой экспоненты~--- гипотеза~\ref{conj:light}.
+\done Литература проверена (раздел~\ref{sec:lit}): одно извлечение известно, композиция по нормам~--- нет.
+\todo Перенести предложение~\ref{prop:F-free} и смену гипотезы в основной документ проекта.
+\end{itemize}
+
+\end{document}

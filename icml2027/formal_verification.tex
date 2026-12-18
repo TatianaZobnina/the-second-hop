@@ -1,0 +1,24 @@
+\section{Formal Verification and Numerical Checks}
+\label{sec:verification}
+
+\subsection{Formal verification in Lean}
+\label{sec:lean}
+
+We formalized Theorems~\ref{thm:smooth} and~\ref{thm:comparison} in Lean~4 with Mathlib \citep{demoura2021lean,mathlib2020}.
+For Theorem~\ref{thm:smooth}, the attention-only and smooth proofs derive the four alternating answers from the table entries and propagate the mixed difference through the actual network.
+In particular, the four-input witness and the layerwise estimates are proved within Lean.
+The conclusions give the finite-length bound~\eqref{eq:pc-bound}, including the factor $8$ and the recurrences~\eqref{eq:rec}--\eqref{eq:recmlp}.
+
+One point where the hypotheses matter is the domain of smoothness.
+The proof of~\eqref{eq:identity} requires twice continuous differentiability at the points of the interpolation surface.
+Lean checks that the surface for each residual MLP stays inside its prescribed ball.
+For SwiGLU, the formalization derives~\eqref{eq:swiglu-local} from scalar SiLU estimates and operator norms and instantiates the smooth decoder with these bounds.
+
+For Theorem~\ref{thm:comparison}, Lean checks the common code, the finite extension, the double-lookup circuit, the normalized cubic and all three supremum orders. For Appendix~\ref{app:labels}, Lean verifies the interpolant on the full decoder, the two bounds for alternating labels and their specialization to two-hop lookup. Related Lean work studies head complexity for Boolean functions in a one-layer attention-only model \citep{viswanathan2026formal}.
+
+For Proposition~\ref{prop:swiglu}, Lean verifies admissibility, the exact worst-case margin and its normalized limit.
+Appendix~\ref{app:lean} identifies the declarations and gives commands to inspect their hypotheses and axiom dependencies.
+We checked the manuscript against these statements. Lean also compares the hypotheses with those of the coarser bounds and certifies the rounding in Appendix~\ref{app:margin-gap}.
+For Proposition~\ref{prop:relu}, Lean checks the three heads, the global Lipschitz bound and a layered ReLU circuit for the same decoder, counting hidden units and depth.
+For Proposition~\ref{prop:optimal}, Lean bounds the supremum of attainable margins in both classes without assuming a maximizer.
+The floating-point experiments remain outside Lean.

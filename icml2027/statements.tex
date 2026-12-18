@@ -1,0 +1,7 @@
+\section*{Impact Statement}
+Our analysis may help researchers design tests that distinguish correct retrieval from retrieval with a score gap large enough to tolerate perturbations. For example, evaluators could report both accuracy and the smallest perturbation of output scores that changes a strict win into a tie. A small worst-case gap can coexist with perfect accuracy. Using it to predict failure rates in deployed systems could mislead users who rely on those systems. The bounds concern a specific task and architecture under real arithmetic. Assessing reliability in practice requires evidence about the inputs, numerical errors and models in use.
+
+\section*{AI Disclosure Statement}
+We used generative AI tools, including OpenAI Codex, to develop research questions, propose constructions and proof arguments, and write and debug Lean proofs. This work included the one-head comparison and the generalization to arbitrary labels. We also used these tools to design counterexample searches, implement numerical checks, analyze results, synthesize related work, critically review drafts, and write and revise substantial portions of the paper.
+
+We rebuilt the Lean proofs from anonymized sources, inspected their axiom dependencies, and regenerated the numerical tables from archived search logs and fresh computations. Lean checks the formal statements. The correspondence with the prose and the interpretation of cited work require separate review. Reproducing the proofs and tables requires no generative model. We take responsibility for the submission.

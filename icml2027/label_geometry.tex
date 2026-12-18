@@ -1,0 +1,54 @@
+\clearpage
+\onecolumn
+\section{What Changes When We Relabel the Same Codes?}
+\label{app:labels}
+
+Keep the model of Section~\ref{sec:fixed-head} with $n\ge3$ and $0<t=R/N\le1$. Let $\Gamma_{\rm Lip}(y)$ and $\Gamma_{\rm sm}(y)$ denote the optimal margins for an arbitrary target $y(\pi,s)\in[n]$.
+
+\paragraph{The Lipschitz optimum depends only on a single edit.}
+Say that $y$ depends on the table if two tables give different labels for some common query. For every such labeling,
+\[
+ \Gamma_{\rm Lip}(y)=Mt .
+\]
+Indeed, change the differing rows one at a time between those two tables. Some step changes the label, and its codes are at distance $\sqrt2 t$. The two margin inequalities give the upper bound as in Section~\ref{sec:one-head-proof}. Conversely, distinct codes are at least $\sqrt2 t$ apart and have norm at least one. Prescribing $Mt e_y$ in the answer block and zero at the origin therefore admits an $M$-Lipschitz extension for \emph{every} labeling. Table dependence is needed here only for the upper bound.
+
+\paragraph{Smooth interpolation gives a common lower bound.}
+For each code $X$, let $y(X)$ denote its label. Set $r=t/2$ and write in the answer block
+\[
+ f(z)=\lambda\sum_X \bigl(1-\|z-X\|^2/r^2\bigr)_+^3 e_{y(X)},
+ \qquad \lambda=\min\{Mr/6,M'r^2/30\}.
+\]
+The closed balls of radius $r$ are disjoint and avoid the origin. The scalar function $v\mapsto(v_+)^3$ is $C^2$ with both derivatives zero at zero. Inside each ball, $v=1-\|z-X\|^2/r^2$ satisfies $0\le v\le1$, $\|Dv\|\le2/r$ and $\|D^2v\|\le2/r^2$. The chain rule bounds the two derivative norms of $v^3$ by $6/r$ and $(24+6)/r^2$. Near any point the finite sum equals one term or zero, since the other closed balls have open complements. Thus both global budgets hold without a factor counting the codes. The residual adds zero in the answer block. At every code the correct score is $\lambda$ and every competing score is zero. Thus every labeling satisfies
+\[
+ \Gamma_{\rm sm}(y)\ge \min\{Mt/12,M't^2/120\}.
+\]
+This construction lists $n^{n+1}$ centers. The two-hop circuits and normalized cubic of Section~\ref{sec:one-head-proof} avoid enumeration.
+
+\paragraph{The smooth upper bound depends on the labels.}
+For $y(\pi,s)=\pi(1)$, the linear map writing $M T^\top e_1$ in the answer block has norm $M$ and zero Hessian. It attains $Mt$, which is optimal even for the smooth class by the same single-edit argument along the segment between codes.
+
+Now fix a query and two disjoint groups of $k$ and $\ell$ rows. Suppose each group switches between two settings that differ in every row of that group, independently of the other group. Keep all other rows fixed. If the labels on the four corners are $a,b,b,a$ with $a\ne b$, the code edges have lengths $\sqrt{2k}\,t$ and $\sqrt{2\ell}\,t$. Integrating over their parallelogram as in Section~\ref{sec:one-head-proof} gives
+\[
+ 4\gamma\le\sqrt2 M'\sqrt{2k}\,t\sqrt{2\ell}\,t,\qquad
+ \Gamma_{\rm sm}(y)\le\min\{Mt,\sqrt{k\ell/2}\,M't^2\}.
+\]
+For bounded group sizes these bounds match up to constants even for varying budgets. An alternating rectangle suffices. Two-hop lookup has $k=1$, $\ell=2$, hence $\sqrt{k\ell/2}=1$. The curvature argument and the two distances in Section~\ref{sec:one-head-proof} give $\Gamma_{\rm sm}\le\min\{M\min(1,t),M't^2\}$ for all $t>0$. The interpolation lower bound uses $t\le1$. The optimal smooth constant remains open.
+
+\noindent\textbf{Lean checks.} Appendix~\ref{app:lean} includes the following declarations in its audit.
+\begin{center}
+\small
+\begin{tabular}{@{}ll@{}}
+\toprule
+Claim & Fully qualified Lean declaration \\
+\midrule
+Lipschitz maximum & \path{AttentionHead.OneHead.Labels.maximum}\\
+Fixed row & \path{AttentionHead.OneHead.Labels.fixedRow_maximum}\\
+Derivative budgets & \path{AttentionHead.OneHead.Labels.interpolate_budgets}\\
+Scores and gap & \path{AttentionHead.OneHead.Labels.smooth_witness}\\
+All labelings & \path{AttentionHead.OneHead.Labels.smooth_lower}\\
+Both bounds & \path{AttentionHead.OneHead.Labels.Rectangle.smooth_bounds}\\
+Two-hop specialization & \path{AttentionHead.OneHead.Labels.twoHop_bounds}\\
+All-scale upper bound & \path{AttentionHead.OneHead.Labels.twoHop_upper}\\
+\bottomrule
+\end{tabular}
+\end{center}

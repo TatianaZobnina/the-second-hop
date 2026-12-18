@@ -1,0 +1,193 @@
+\section{Four Inputs and a Second-Order Bound}
+\label{sec:four-inputs}
+
+We prove both cases of Theorem~\ref{thm:smooth} together.
+We track which rows can retain an order-one change.
+At a row edited by one switch, the other switch has only a small effect.
+At the answer position, both effects are small.
+
+\subsection{From four margins to one mixed difference}
+
+Use the last three table rows $s=n-2$, $t_1=n-1$ and $t_2=n$.
+All are at least $N/2$ since $n\ge5$.
+Fix the final token $\mathrm{start}(s)$.
+The first bit changes row $s$, and the second swaps the entries in rows $t_1,t_2$.
+Each table agrees with the identity elsewhere.
+\[
+\begin{array}{c|ccc|c}
+ ij & \pi_{ij}(s)&\pi_{ij}(t_1)&\pi_{ij}(t_2)&
+ \pi_{ij}(\pi_{ij}(s))\\ \hline
+ 00&t_1&t_1&t_2&t_1\\
+ 10&t_2&t_1&t_2&t_2\\
+ 01&t_1&t_2&t_1&t_2\\
+ 11&t_2&t_2&t_1&t_1
+\end{array}
+\]
+This choice uses the universal quantifier in~\eqref{eq:margin}.
+The model must solve the task for arbitrary tables and starts.
+
+For any four states write
+$\delta x=x^{11}-x^{10}-x^{01}+x^{00}$.
+Set $w=w_{t_1}-w_{t_2}$ and let $h_N^{(L)}$ denote the four final query states.
+The signed scores under $w$ are at least $\gamma$ on $00,11$ and at most $-\gamma$ on $10,01$.
+By linearity and the readout norm bounds,
+\begin{equation}\label{eq:margin-witness}
+ 4\gamma\le w(\delta h_N^{(L)})\le 2\|\delta h_N^{(L)}\|.
+\end{equation}
+
+\subsection{Three quantities to propagate}
+
+Write $S=\{s\}$, $T=\{t_1,t_2\}$, $U=S\cup T$.
+Both groups have size at most $\mu=2$.
+At a given depth let $x^{ij}$ be the entire array of states and define the four edge increments
+\[
+\begin{aligned}
+ A&=x^{10}-x^{00},& A'&=x^{11}-x^{01},\\
+ B&=x^{01}-x^{00},& B'&=x^{11}-x^{10}.
+\end{aligned}
+\]
+Then $r=\delta x=A'-A=B'-B$.
+For any array $v$, put $\|v\|_I=\max_{j\in I}\|v_j\|$, with empty maximum zero.
+Complements are in $[N]$.
+Define the actual maxima
+\begin{equation}\label{eq:actual}
+\begin{aligned}
+ P&=\max\{\|A\|_{S^c},\|A'\|_{S^c},
+             \|B\|_{T^c},\|B'\|_{T^c}\},\\
+ Q&=\|r\|_{U^c},\qquad Q'=\|r\|_U .
+\end{aligned}
+\end{equation}
+On $S$ use $r=B'-B$ and on $T$ use $r=A'-A$. Disjointness gives $Q'\le 2P$. This suffices for the exponent. Tracking $Q'$ separately can improve the finite bound.
+At depth zero each row depends on at most one bit.
+Thus $P_0=Q_0=Q'_0=0$.
+At every depth the radius bound gives $P\le O=2\rho$ and bounds every edge increment at every row by $O$.
+
+For $j<N/2$ the four prefixes through $j$ coincide initially and hence at every depth by causality.
+For $j\ge N/2$ restrict each head to its visible prefix $[j]$.
+Throughout the convex hull of the four arrays, each state has norm at most $\rho$.
+The logits in a row thus span at most $2\beta\rho^2\le\Delta$.
+Consequently
+\begin{equation}\label{eq:alpha-small}
+ \alpha_k\le e^\Delta/j\le\bar\alpha:=2e^\Delta/N,
+ \qquad a:=\mu\bar\alpha=4e^\Delta/N\le1 .
+\end{equation}
+Here and below $\alpha_k$ denotes the weight at key $k$ for the current row and head.
+Our goal at depth $\ell$ is
+\begin{equation}\label{eq:scaled}
+ P_\ell\le a p_\ell,\qquad
+ Q_\ell\le a^2\theta_\ell,\qquad Q'_\ell\le a p'_\ell .
+\end{equation}
+The extra factor $a$ outside $U$ is essential since $N\notin U$.
+
+\subsection{An identity that stays inside the radius bound}
+
+For $u,t\in[0,1]$ set
+\[
+\begin{aligned}
+ z_u&=x^{00}+uA,& y_u&=x^{01}+uA',\\
+ C_u&=(1-u)B+uB',& W_{u,t}&=z_u+tC_u .
+\end{aligned}
+\]
+Since $C_u=y_u-z_u$, this surface consists of convex combinations of the four corners.
+For a map $G$ that is $C^2$ at every point of the surface, write
+$D^2G(x)[v,w]=D(z\mapsto DG(z)[v])(x)[w]$.
+The four-point identity is
+\begin{equation}\label{eq:identity}
+\begin{aligned}
+ \delta G(x)={}&\int_0^1 DG(y_u)[r]\,du\\
+ &+\int_0^1\!\int_0^1 D^2G(W_{u,t})[A,C_u]\,dt\,du .
+\end{aligned}
+\end{equation}
+Indeed, integrate along the upper and lower edges and subtract.
+Substituting $A'=A+r$ leaves the first integral and the difference $DG(y_u)[A]-DG(z_u)[A]$ under the outer integral.
+Integrating the latter along $t\mapsto W_{u,t}$ gives the second term.
+This argument uses only local smoothness, including for the MLP step.
+
+\subsection{One causal attention layer}
+
+Suppress the layer index as in~\eqref{eq:rec}.
+Put $\mathcal E=P+aO$ and let $F_j$ denote one head output.
+At any late row the total attention mass on either group is at most $a$, including when only part of the group is visible.
+Thus the weighted mean of the norms of any one edge is at most $\mathcal E$.
+The same holds for $C_u$ by convexity.
+At each key outside $U$, both $\|A_k\|$ and $\|(C_u)_k\|$ are at most $P$.
+Inside $U$ at least one is at most $P$ by disjointness.
+Hence
+\begin{equation}\label{eq:weighted-product}
+ \sum_{k\le j}\alpha_k\|A_k\|\|(C_u)_k\|
+ \le P^2+2aOP .
+\end{equation}
+If the edits overlapped, a term of size $aO^2$ could enter this bound and cost one power of $a$.
+
+Appendix~\ref{app:head} derives the derivative bounds for the full state, including the query's own key and value.
+Along an edge, at a row outside its switch group, the first derivative in the edge direction has norm at most $K'\mathcal E$.
+Write $D=P^2+2aOP$ and define
+\[
+\begin{aligned}
+ B_0&=K(P^2+2P\mathcal E+D/2+\mathcal E^2/2),\\
+ B_1&=K(OP+2O\mathcal E+D/2+\mathcal E^2/2).
+\end{aligned}
+\]
+For the mixed difference the two integrands in~\eqref{eq:identity} satisfy the following bounds, uniformly on their paths.
+\[
+\begin{array}{c|cc}
+ &\|DF_j[r]\|&\|D^2F_j[A,C_u]\|\\ \hline
+ j\notin U&K'(Q+aQ')&B_0\\
+ j\in U&2K'Q'+K'Q&B_1
+\end{array}
+\]
+The term $aQ'$ in the first row accounts for transport of a larger mixed difference from an edited row to an unedited one.
+Early rows have zero differences by prefix agreement.
+
+Integrate, sum over heads and add the incoming differences from the residual connection.
+Denote by $\tilde P,\tilde Q,\tilde Q'$ the maxima for the post-attention arrays.
+Then
+\begin{equation}\label{eq:actual-att}
+\begin{aligned}
+ \tilde P&\le P+HK'\mathcal E,\\
+ \tilde Q&\le Q+H\{K'(Q+aQ')+B_0\},\\
+ \tilde Q'&\le Q'+H\{2K'Q'+K'Q+B_1\}.
+\end{aligned}
+\end{equation}
+
+\subsection{Residual MLP and induction}
+
+At each position apply~\eqref{eq:identity} to $g=\mathrm{id}+f$ on the four post-attention states.
+The entire surface lies in the ball of radius $\tilde\rho_\ell\le r_\ell$.
+By~\eqref{eq:local}, $\|Dg\|\le1+M$ and the Hessian term is bounded by $M'$ times the product of the two direction norms.
+Outside $U$ both are at most $\tilde P$.
+Inside $U$ one is at most $\tilde P$ and the other is at most $2\tilde\rho_\ell$.
+The edge estimate follows by integrating $Dg$ along a segment.
+We obtain
+\begin{equation}\label{eq:actual-mlp}
+\begin{aligned}
+ P_\ell&\le(1+M)\tilde P,\\
+ Q_\ell&\le(1+M)\tilde Q+M'\tilde P^2,\\
+ Q'_\ell&\le(1+M)\tilde Q'+2M'\tilde\rho_\ell\tilde P .
+\end{aligned}
+\end{equation}
+For attention only the post-attention arrays are already the layer outputs.
+
+\begin{proof}[Proof of Theorem~\ref{thm:smooth}]
+The estimate $P\le O$ used to prove the head bounds concerns the actual maxima, so the scalar upper bounds need not satisfy it.
+
+Assume~\eqref{eq:scaled} at the preceding depth and write $(p,p',\theta)$ for its coefficients.
+Then $\mathcal E\le a(p+O)$ and $Q+aQ'\le a^2(\theta+p')$.
+For $B_0$, use $D\le a^2(p^2+2Op)$ to get $B_0\le a^2 F$.
+For $B_1$, use $P^2\le OP$ and $\mathcal E\le2O$ to obtain $D\le aO(p+2O)$ and $\mathcal E^2\le 2aO(p+O)$.
+Thus $B_1\le aF'$ without assuming $ap\le O$.
+In the last line of~\eqref{eq:actual-att} use $Q\le a^2\theta\le a\theta$.
+Substitution gives
+\[
+ (\tilde P,\tilde Q,\tilde Q')
+ \le (a\tilde p,a^2\tilde\theta,a\tilde p')
+\]
+componentwise, exactly with~\eqref{eq:rec}.
+Equation~\eqref{eq:actual-mlp} now gives~\eqref{eq:scaled} via~\eqref{eq:recmlp}.
+The zero initial triple starts the induction.
+Finally, by~\eqref{eq:margin-witness} and $N\notin U$,
+\[
+ \gamma\le\tfrac12 Q_L\le\tfrac12 a^2\theta_L
+ =\frac{8\theta_L e^{2\Delta}}{N^2} .\qedhere
+\]
+\end{proof}

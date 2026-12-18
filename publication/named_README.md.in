@@ -1,0 +1,50 @@
+# Sharp Margins for Two-Hop Pointer Chasing in Softmax Transformers
+
+Lean formalization by **Tatiana Zobnina**, Independent Researcher, Yekaterinburg, Russia.  
+Contact [tanya.zobnina@gmail.com](mailto:tanya.zobnina@gmail.com)
+
+Companion to the 17 December 2026 preprint. The paper, numerical experiments and third-party dependencies are separate. The [proof index](PROOFS.md) links all 49 declarations in Appendices B and F to source lines.
+
+## Start with the five main results
+
+| Result | Where to read | What to compare |
+|---|---|---|
+| Theorem 1 | @1@ | Check the finite-depth hypotheses, the prescribed balls and the normalized margin bound. The attention-only case is in @0@. |
+| Theorem 2 | @2@ | Compare the three classes on the same uniform head. See @4@ for the Lipschitz maximum and @7@ for the smooth witness. |
+| Proposition 3 | @37@ | Check the three-head ReLU witness and size bounds. The one-head construction used in Theorem 2 is in @6@. |
+| Proposition 4 | @38@ and @40@ | Separate the variable-head upper bound from the assumptions needed for the matching lower bound. |
+| Proposition 5 | @26@ and @28@ | Check admissibility and the normalized limit. The greatest margin in @25@ is for the constructed decoder at each length. |
+| Appendix F | @44@ and @47@ | Compare interpolation for arbitrary labels with the two-hop specialization. |
+
+## Rebuild and inspect
+
+Install Git and [elan](https://github.com/leanprover/elan). Run these commands from the extracted directory containing this file. Lean and Mathlib are pinned to 4.35.0. Allow several GB of disk space and network access for the first build. No Python, TeX or GPU is needed.
+
+```sh
+lake exe cache get
+lake build
+lake env lean icml2027/CheckClaims.lean
+```
+
+The last command prints 18 statement types and reports axiom dependencies for 49 declarations. Expected axioms are a subset of `propext`, `Classical.choice` and `Quot.sound`. Investigate any additional axiom, including `sorryAx`. Lean checks the formal statements. Comparing their quantifiers, constants and definitions with the manuscript requires human review.
+
+For a closer reading, open [CheckClaims.lean](icml2027/CheckClaims.lean) in a Lean editor. Use Go to Definition on each name. To inspect a statement listed only under `#print axioms`, use `#check` with the same name. The [audits](audits/) directory contains additional independent entry points. Run them all in a POSIX shell with
+
+```sh
+for file in audits/*.lean; do
+  lake env lean "$file" || exit 1
+done
+```
+
+## Notation
+
+- Lean indexes row j by j − 1. The query is `Fin.last n` and N = n + 1.
+- Identity padding keeps the final radius fixed. Only the first L layers incur hypotheses.
+- Lean compares (P, Q, Q′) with (ap, a²θ, ap′) and uses Khalf = Rc = K′/2.
+- The SwiGLU declaration `two_sided` uses a scalar relaxation. The coordinate recurrence used for numerical comparisons is separate.
+
+## Integrity and license
+
+On macOS run `shasum -a 256 -c SHA256SUMS` before editing files. On Linux use `sha256sum -c SHA256SUMS`.
+
+Copyright 2026 Tatiana Zobnina. The formalization and accompanying project files are distributed under the [Apache License 2.0](LICENSE). See [NOTICE](NOTICE) for attribution. Dependencies retain their own licenses.

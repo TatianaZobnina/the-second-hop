@@ -1,0 +1,22 @@
+\subsection{Numerical checks}
+\label{sec:numerical}
+
+\paragraph{Early counterexample searches.}
+We searched for two-layer attention-only decoders beating the quadratic rate (Appendix~\ref{app:search}). In E4, 26 of 48 runs achieved a positive minimum gap on 2,048 selection inputs. Broader testing found a negative gap for 14 of those 26 models.
+E5 optimized mixed differences without a readout. A small difference limits the margin by~\eqref{eq:margin-witness}, while a large one gives no guarantee. Both searches fell outside~\eqref{eq:length} and yielded no verified counterexample.
+
+\paragraph{SwiGLU under the length condition.}
+For two layers and two heads we reduced the target norms to $\beta=0.05$, $R=0.25$ and $\|W_i\|\le 0.01^{1/3}$.
+The numerical budgets give $4e^\Delta\approx5.082$.
+We checked two different predictions (Appendix~\ref{app:swiglu-checks}).
+
+First, we evaluated the decoder of Proposition~\ref{prop:swiglu} on all $5^6=15{,}625$ table--query pairs at $n=5$.
+Its minimum score gap was $2.7353\times10^{-7}$, in agreement with the exact formula~\eqref{eq:structured-gap}.
+Evaluating the recurrence in Theorem~\ref{thm:smooth} with these budgets gives approximately $5.7630$, above the elementary bound $2\rho_2$.
+The ratio $2.11\times10^7$ compares the bound with one decoder. The gap to the class supremum remains unknown.
+Section~\ref{app:margin-gap} traces most of this gap to the second attention update on the four inputs.
+
+Second, for random decoders without a readout we measured only the mixed difference at the final position.
+All 40 values lay below the bound from~\eqref{eq:scaled}.
+The median fell from $2.37\times10^{-6}$ at $N=64$ to $1.06\times10^{-8}$ at $N=1024$, an endpoint log--log slope of $-1.95$.
+At the latter length the bound was still $3.73\times10^4$ times the median.

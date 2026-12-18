@@ -1,0 +1,8 @@
+\begin{abstract}
+How large a gap between the correct score and the highest competing score can a transformer guarantee when predicting $\pi(\pi(s))$ for every table $\pi\colon[n]\to[n]$ and query $s$?
+For causal softmax transformers without layer normalization, we prove a width-independent $O(n^{-2})$ margin bound at fixed depth and head count, assuming bounded embeddings, readouts and attention operators, and residual MLPs that vanish at zero and have bounded first and second derivatives on prescribed balls.
+A two-layer SwiGLU family of width $5n$ attains this rate.
+With a fixed uniform head, embedding and readout at width $n^2+2n$, the maximum margin over $M$-Lipschitz maps is $M\min\{1,R/(n+1)\}$ for value scale $R$.
+A logarithmic-depth ReLU network without biases attains at least a quarter of this maximum with $O(n^2\log n)$ hidden units, while the optimal smooth margin is $\Theta(n^{-2})$ for fixed positive value, derivative and curvature budgets.
+We verify both theorems and their constructions in Lean.
+\end{abstract}

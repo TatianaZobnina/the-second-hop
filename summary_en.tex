@@ -1,0 +1,224 @@
+% Historical summary. See icml2027/main.tex for the current manuscript.
+% Compile: pdflatex summary_en.tex (twice).
+\documentclass[11pt,a4paper]{article}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{booktabs,array}
+\usepackage{enumitem}
+\usepackage{xcolor}
+\usepackage[colorlinks=true,linkcolor=blue!50!black,urlcolor=blue!50!black,citecolor=blue!50!black]{hyperref}
+\setlength{\emergencystretch}{2em}
+
+\newcommand{\R}{\mathbb{R}}
+\newcommand{\norm}[1]{\lVert #1\rVert}
+\newcommand{\Lip}{\operatorname{Lip}}
+\newcommand{\Pcls}{\mathcal{P}}
+\newcommand{\Pzero}{\mathcal{P}_0}
+\newcommand{\Fcls}{\mathcal{F}}
+\newcommand{\PC}{\mathrm{PC2}}
+\newcommand{\istar}{{i^*}}
+\newcommand{\abar}{\bar\alpha}
+\newcommand{\checkme}{\textcolor{orange!80!black}{\textsf{[please check]}}}
+
+\theoremstyle{plain}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}[theorem]{Proposition}
+\newtheorem{lemma}[theorem]{Lemma}
+\newtheorem{corollary}[theorem]{Corollary}
+\theoremstyle{definition}
+\newtheorem{definition}[theorem]{Definition}
+\theoremstyle{remark}
+\newtheorem*{remark}{Remark}
+
+\title{Each hop pays again:\\ a $1/n^2$ margin bound for two-hop retrieval\\ in norm-bounded softmax transformers}
+\author{Tatiana Zobnina\\ \small Summary of working notes for an external check, 6 November 2026}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+In a softmax transformer whose weights have bounded spectral norms, a single retrieval from $n$ positions can be done with margin $\Theta(1/n)$ at fixed norms, and this is tight. We show that two-hop pointer chasing costs $O(1/n^2)$: every hop pays again, and depth does not help. The proof reduces the margin to a second-order \emph{mixed difference} over four inputs and bounds it layer by layer. The bound holds for attention-only models and for MLPs with bounded curvature (GELU, SwiGLU). It fails for ReLU MLPs that are constrained only by their Lipschitz constant: there the two-hop margin can be $\Theta(1/n)$. If only the logit range is bounded, two hops are also free. So the right resource for composition is the weight norms together with the curvature of the MLP. The key step (Lemma~\ref{lem:propag}) is the one I would like checked. Numbering in brackets refers to the full Russian notes (\texttt{formal\_model.pdf}).
+\end{abstract}
+
+\section{Setting}
+
+\paragraph{Architecture.} Layer $\ell$, head $h$, positions $i,j$; $N(i)$ is the set of positions visible from $i$ (decoder: $\{j\le i\}$):
+\[
+s^h_{ij}=h_i^{\top}B^h h_j,\quad \alpha^h_{ij}=\frac{e^{s^h_{ij}}}{\sum_{r\in N(i)}e^{s^h_{ir}}},\quad
+u_i=h_i+\sum_h\sum_{j\in N(i)}\alpha^h_{ij}V^hh_j,\quad h^{(\ell)}_i=u_i+f_\ell(u_i),
+\]
+with $B^h=W_Q^{h\top}W_K^h$ and $V^h=W_O^hW_V^h$. No LayerNorm. Readout at the answer position $\istar$: class $c$ gets score $w_c^{\top}h^{(L)}_\istar$ with $\norm{w_c}\le1$. A model solves a task with \emph{margin} $\gamma$ if on every input the correct class beats every other class by at least $\gamma$.
+
+\paragraph{Resources.} The parametric class $\Pcls(\beta,R,M)$: in layer $\ell$, $\norm{B^h}\le\beta_\ell$, $\norm{V^h}\le R_\ell$ (spectral norms), $f_\ell(0)=0$ and $\Lip(f_\ell)\le M_\ell$; token embeddings have norm $\le1$. Then all states satisfy $\norm{h^{(\ell)}_i}\le\rho_\ell$ with $\rho_0=1$, $\rho_\ell=(1+M_\ell)(1+HR_\ell)\rho_{\ell-1}$, and all logits of layer $\ell$ lie in a range of width $\Delta_\ell=2\beta_\ell\rho_{\ell-1}^2$. $\Pzero$ is the attention-only part ($f_\ell=0$). For contrast, the \emph{functional} class $\Fcls(\Delta,R,M)$ bounds only the logit range $\Delta_\ell$ on admissible inputs, not $\norm{B}$.
+
+\paragraph{Task.} Two-hop pointer chasing $\PC_n$: tokens $t_j=(j,\pi(j))$, $j\in[n]$, for an arbitrary $\pi\colon[n]\to[n]$; at position $\istar=n+1$ a start token $s$; the answer is $\pi(\pi(s))$. Embeddings of the tokens are arbitrary vectors of norm $\le1$. $N=n+1$ is the input length.
+
+\section{Results}
+
+\paragraph{One retrieval (known; tools only).} For associative recall, $\gamma^*=\Theta\bigl(HR(1+M)\min(1,e^{\Delta}/n)\bigr)$ in the wide regime: the upper bound is the single-token sensitivity bound (Hahn 2020; Veli\v{c}kovi\'c et al.\ 2025), the lower bound is an explicit ``contrast'' construction (a selective head minus a uniform head cancels the distractors exactly). [Lemma 1, Prop.~2.]
+
+\begin{proposition}[logit range alone makes composition free; Prop.~3]\label{prop:Ffree}
+In sufficiently large width, $\Fcls$ contains a two-layer model with $H=2$, $M=0$ and logit range $\Delta>0$ that solves $\PC_n$ with margin at least $cR\,\kappa_N(\Delta)$, where $c>0$ is an absolute constant and $\kappa_N(\Delta)=(e^{\Delta}-1)/(e^{\Delta}+N-1)$. For $\Delta\ge\ln2$, this is the same order as one retrieval.
+\end{proposition}
+\begin{proof}
+Use the contrast construction in each layer. In layer 1 it writes the exact code $\kappa_N(\Delta)e_{\pi(j)}$ at every position $j$. In layer 2 choose $W_Q$ with gain $\Delta/\kappa_N(\Delta)$ on this code and let $W_K$ read the key code $e_j$. Then every query row has logit $\Delta$ at key $j=\pi(i)$ and $0$ at the other keys, so the range is at most $\Delta$ on every input. A second contrast retrieval, using the stored values $e_{\pi(j)}$, returns a vector proportional to $e_{\pi(\pi(s))}$ and gives margin $cR\kappa_N(\Delta)$. The required gain is in $W_Q$, which $\Fcls$ leaves uncharged. The construction needs a table-coordinate block, so its width grows with $n$.
+\end{proof}
+
+\begin{theorem}[two hops cost $1/N^2$, attention-only; Thm.~7]\label{thm:2hop}
+Let a decoder from $\Pzero$ with $L$ layers and $H$ heads solve $\PC_n$ with margin $\gamma$, $n\ge5$, and let $N\ge4e^{\Delta_{\max}}$, $\Delta_{\max}=\max_\ell\Delta_\ell$. Then
+\[
+\gamma\;\le\;\frac{8\,\theta_L\,e^{2\Delta_{\max}}}{N^2},
+\]
+where $\theta_L$ is given by the recurrence~\eqref{eq:rec}; it is polynomial in $\beta_\ell,R_\ell,\rho_\ell$ for fixed $H,L$ and independent of $N$.
+\end{theorem}
+
+\begin{theorem}[MLPs with bounded curvature; Thm.~10]\label{thm:smooth}
+The same holds with MLPs if, on the ball of radius $\tilde\rho_\ell=(1+HR_\ell)\rho_{\ell-1}$, $f_\ell$ is $C^2$ with $\norm{\nabla f_\ell}\le M_\ell$ and $\norm{\nabla^2f_\ell}\le M'_\ell$; $\theta_L$ then follows~\eqref{eq:rec} interleaved with~\eqref{eq:recmlp}. For GELU, $M\le1.13\norm{W_1}\norm{W_2}$, $M'\le0.80\norm{W_2}\norm{W_1}^2$; for SwiGLU $f(x)=W_2(\mathrm{SiLU}(W_1x)\odot W_3x)$, $M\le2.1\norm{W_1}\norm{W_2}\norm{W_3}\tilde\rho$ and $M'\le\norm{W_1}\norm{W_2}\norm{W_3}(2.2+0.5\norm{W_1}\tilde\rho)$.
+\end{theorem}
+
+\begin{proposition}[Lipschitz alone is not enough; Prop.~9]\label{prop:lip}
+If $M,R>0$ and the MLP is only required to satisfy $\Lip\le M$ (ReLU, arbitrary width and depth), there is a model with one attention layer (3 heads, $\norm{B}\le\beta$, $\norm{V}\le R$) and pair embeddings of norm $\le1$ that solves $\PC_n$ with margin $\gamma\ge MR/(4\sqrt3\,(N+1))$ whenever $e^{\beta/\sqrt3}\ge2$.
+\end{proposition}
+\begin{proof}
+Let $r=R/\sqrt3$ and $\kappa=\kappa_N(\beta/\sqrt3)=(e^{\beta/\sqrt3}-1)/(e^{\beta/\sqrt3}+N-1)$. The two contrast heads write $r\kappa e_{\pi(s)}$ at the query, and the uniform head writes $\frac rN\sum_j e_j\otimes e_{\pi(j)}$. For two query states with different answers, either their first pointers differ, giving an $\ell_\infty$ coordinate gap $r\kappa$, or their first pointers agree and the corresponding table entry differs, giving a gap $r/N$. Thus the finite answer classes $S_c$ have pairwise $\ell_\infty$ distance at least $\delta=r\min(\kappa,1/N)$. Since $e^{\beta/\sqrt3}\ge2$, we have $\kappa\ge1/(N+1)$ and hence $\delta\ge r/(N+1)$.
+
+Append a zero answer block to the query state, so the residual skip contributes zero to the answer logits. For $L=M/2$, define $f_c(x)=\max(0,L(\delta/2-\mathrm{dist}_\infty(x,S_c)))$ and put it in answer coordinate $c$. Each scalar coordinate is $L$-Lipschitz in $\ell_2$, because distance to a set is 1-Lipschitz and $\|x-y\|_\infty\le\|x-y\|_2$. The positive supports for different classes are disjoint. At any point at most one output coordinate is positive; for two inputs with different active coordinates, each active value is at most $L\|x-y\|_2$, so the vector map is at most $\sqrt2L\|x-y\|_2\le2L\|x-y\|_2$. Thus $\Lip(f)\le M$. On every state in $S_c$, output coordinate $c$ is $L\delta/2$ and all other answer coordinates are zero, giving margin $L\delta/2=M\delta/4\ge MR/(4\sqrt3(N+1))$.
+
+Each $S_c$ is finite. The operations absolute value, finite maximum/minimum, and positive part are exactly representable by finite ReLU networks, so $\mathrm{dist}_\infty(\cdot,S_c)$ and the resulting map have an exact finite ReLU realization. Its size may be exponential in $n$, which is allowed by the proposition's arbitrary-width/depth hypothesis.
+\end{proof}
+Mechanism: a ReLU kink computes an AND of two first-order signals of size $\sim1/n$ with output of the same size; a function with bounded curvature can only produce their product, $\sim1/n^2$. An explicit construction of width $n^2$ gives $n^{-3/2}$ after rescaling the MLP to $\Lip=M$.
+
+\begin{remark}[Instance-specific bound]
+At layer $\ell$, let $U_{\ell,j}$ be the span of the differences among the four actual states at position $j$, and let $P_{\ell,j}$ be its orthogonal projection. Restricting the query/key/value operators to these trajectory subspaces gives layerwise directional replacements for (D1)--(D6). Define $\nu_\ell=\max\|V^{\ell h}x_k^{ab,\ell-1}\|$, $d_{V,\ell}=\max\|V^{\ell h}|_{U_{\ell,k}}\|$, $\kappa_{k,\ell}=\max\|P_{\ell,j}A^{\ell h}x_k^{ab,\ell-1}\|$, $\kappa_{q,\ell}=\max\|P_{\ell,k}(A^{\ell h})^\top x_j^{ab,\ell-1}\|$, and $\chi_\ell=\max\|P_{\ell,j}A^{\ell h}|_{U_{\ell,k}}\|$, with maxima over heads and affected positions. Put
+\[
+C_{4,\ell}=2\kappa_{k,\ell}d_{V,\ell}+6\nu_\ell\kappa_{k,\ell}\kappa_{q,\ell}+2\nu_\ell\chi_\ell,\quad
+C_{5,\ell}=2\kappa_{q,\ell}d_{V,\ell}+2\nu_\ell\kappa_{q,\ell}^2,\quad
+C_{6,\ell}=2\kappa_{q,\ell}d_{V,\ell}+4\nu_\ell\kappa_{q,\ell}^2,
+\]
+\[
+K'_{\ell,\rm inst}=\max\{2\nu_\ell\kappa_{k,\ell}+d_{V,\ell}+2\nu_\ell\kappa_{q,\ell},\;2d_{V,\ell}+4\nu_\ell\kappa_{q,\ell}\},\quad
+K_{\ell,\rm inst}=\max\{8\nu_\ell\kappa_{k,\ell}^2,C_{4,\ell},2C_{5,\ell},2C_{6,\ell}\},
+\]
+with the maxima taken over heads and affected positions. The constants are layerwise; the recurrence uses the corresponding layer constants in each step. The softmax envelope uses the 16 cross logits and sums its denominator only over keys visible to the query. For smooth MLPs, derivative bounds are required on the convex hull of the four post-attention states at every position and layer. These substitutions yield the same propagation recurrence when $\mu\bar\alpha_{\rm inst}\le1$. The analytic derivation is recorded in \texttt{formal\_model.tex}; it is not yet Lean-formalized. The table has now been recomputed on 16 deterministic four-point designs per row. Restricted operator norms are computed spectrally on SVD rank-revealed bases, and GELU uses local first/second derivative caps from pre-activation intervals over each four-corner convex hull. The rank decision and extrema are evaluated in float64, so these are reproducible numerical estimates, not interval certificates.
+\end{remark}
+
+\section{Proof of Theorem~\ref{thm:2hop}}
+
+\paragraph{Four-input design.} Fix distinct positions $s,t_1,t_2$ in the second half of the input, $[N/2,n]$, and distinct values $c_1,c_3$; the rest of $\pi$ is fixed.
+\begin{center}
+\begin{tabular}{@{}lcccc@{}}
+\toprule
+Input & $\pi(s)$ & $\pi(t_1)$ & $\pi(t_2)$ & answer \\
+\midrule
+$X$ & $t_1$ & $c_1$ & $c_3$ & $c_1$\\
+$X'$ & $t_1$ & $c_3$ & $c_1$ & $c_3$\\
+$Y$ & $t_2$ & $c_1$ & $c_3$ & $c_3$\\
+$Y'$ & $t_2$ & $c_3$ & $c_1$ & $c_1$\\
+\bottomrule
+\end{tabular}
+\end{center}
+With $w=w_{c_1}-w_{c_3}$, $\norm w\le2$, the four margin conditions give $w^{\top}h(X)\ge\gamma$, $w^{\top}h(X')\le-\gamma$, $w^{\top}h(Y)\le-\gamma$, $w^{\top}h(Y')\ge\gamma$. Adding them with signs,
+\[
+4\gamma\le w^{\top}\bigl[h(X)-h(X')-h(Y)+h(Y')\bigr]=w^{\top}D_SD_Th_\istar\le2\norm{D_SD_Th_\istar},
+\]
+where $S=\{s\}$, $T=\{t_1,t_2\}$ and $D_SD_Th=h(X)-h(X^S)-h(X^T)+h(X^{S\cup T})$ is the mixed difference ($X^S$: tokens at $S$ replaced). All first-order effects cancel exactly. So $\gamma\le\frac12\norm{D_SD_Th_\istar}$, and it remains to bound the mixed difference.
+
+\begin{lemma}[propagation; Lemma 7.2]\label{lem:propag}
+For $\Pzero$ as in Theorem~\ref{thm:2hop}, disjoint $S,T\not\ni\istar$ with $\mu=\max(|S|,|T|)$ and $\min(S\cup T)\ge N/2$, put $\abar=2e^{\Delta_{\max}}/N$ and assume $\mu\abar\le1$. Then $\norm{D_SD_Th^{(L)}_\istar}\le\theta_L\mu^2\abar^2$, where, with $c_\ell=1+2\beta_\ell\rho_{\ell-1}^2$, $K_\ell=4R_\ell\beta_\ell\rho_{\ell-1}c_\ell$, $K'_\ell=2R_\ell c_\ell$, $O_\ell=2\rho_\ell$ and $p_0=p'_0=\theta_0=0$,
+\begin{equation}\label{eq:rec}
+\begin{aligned}
+p_\ell&=(1+HK'_\ell)p_{\ell-1}+HK'_\ell O_{\ell-1},\\
+p'_\ell&=(1+2HK'_\ell)p'_{\ell-1}+HK'_\ell\theta_{\ell-1}+13HK_\ell O_{\ell-1}(p_{\ell-1}+O_{\ell-1}),\\
+\theta_\ell&=(1+HK'_\ell)\theta_{\ell-1}+HK'_\ell p'_{\ell-1}+10HK_\ell(p_{\ell-1}+O_{\ell-1})^2 .
+\end{aligned}
+\end{equation}
+\end{lemma}
+Theorem~\ref{thm:2hop} follows with $\mu=2$: $\gamma\le\frac12\theta_L\cdot4\abar^2=8\theta_Le^{2\Delta_{\max}}/N^2$.
+
+\begin{proof}
+Fix a layer; drop $\ell$; $\rho=\rho_{\ell-1}$, $O=O_{\ell-1}$. Write $x^{ab}$ ($a,b\in\{0,1\}$) for the four inputs' states.
+
+\emph{Step 0 (where derivatives are evaluated).} All points used below are convex combinations $\sum_{ab}c_{ab}x^{ab}$ with coefficients common to all positions; their states have norm $\le\rho$, so all logits satisfy $|s_{jk}|\le\beta\rho^2$ and every weight is $\le e^{\Delta}/|N(j)|$. In a decoder, $h_j$ depends only on tokens at positions $\le j$; for $j<\min(S\cup T)$ all four inputs coincide and all differences vanish; for $j\ge\min(S\cup T)\ge N/2$ we have $|N(j)|\ge N/2$, hence every weight is $\le\abar$. \checkme
+
+\emph{Step 1 (derivatives of one head).} At position $j$, treat the query $q$ and the states $x_k$, $k\in N(j)$, as separate variables ($x_j$ enters both as query and as key). Let $\lambda(w)=q^{\top}Bw$, $g_k=v^{\top}Bx_k$, $\bar g=\sum\alpha_kg_k$, $u_k=Vx_k$, $o=\sum\alpha_ku_k$, unit $v,v',w,w'$. Direct differentiation gives
+\begin{itemize}[leftmargin=3.4em]
+\item[(D1)] $\partial_qo[v]=\sum_k\alpha_k(u_k-o)g_k$;\quad $\norm{\cdot}\le2R\beta\rho^2$.
+\item[(D2)] $\partial_{x_k}o[w]=\alpha_k\bigl(Vw+(u_k-o)\lambda(w)\bigr)$;\quad $\norm{\cdot}\le Rc\,\alpha_k$.
+\item[(D3)] $\partial^2_qo[v,v']=\sum_k\alpha_k(u_k-o)(g_k-\bar g)(g'_k-\bar g')$;\quad $\norm{\cdot}\le8R\beta^2\rho^3\le K$.
+\item[(D4)] $\partial_q\partial_{x_k}o[v,w]=\alpha_k(g_k-\bar g)\bigl(Vw+(u_k-o)\lambda(w)\bigr)-\alpha_k\,\partial_qo[v]\,\lambda(w)+\alpha_k(u_k-o)\,v^{\top}Bw$;\quad $\norm{\cdot}\le K\alpha_k$.
+\item[(D5)] $\partial^2_{x_k}o[w,w']=\alpha_k(1-\alpha_k)\bigl(\lambda(w')Vw+\lambda(w)Vw'\bigr)+\alpha_k(1-2\alpha_k)(u_k-o)\lambda(w)\lambda(w')$;\quad $\norm{\cdot}\le\frac K2\alpha_k$.
+\item[(D6)] $k\ne m$: $\partial_{x_k}\partial_{x_m}o[w,w']=-\alpha_k\alpha_m\bigl(\lambda(w')Vw+\lambda(w)Vw'+(u_k+u_m-2o)\lambda(w)\lambda(w')\bigr)$;\quad $\norm{\cdot}\le\frac K2\alpha_k\alpha_m$.
+\end{itemize}
+For the full variable $x_j$ the blocks add up: $\norm{\partial^2_{x_j}o}\le4K$, $\norm{\partial_{x_j}\partial_{x_k}o}\le2K\alpha_k$ ($k\ne j$). Hence, for perturbations $a=(a_k),b=(b_k),e=(e_k)$ and $\sigma_a=\sum_{k\ne j}\alpha_k\norm{a_k}$,
+\begin{align*}
+\text{(G)}&\quad\norm{\nabla o_j[e]}\le2R\beta\rho^2\norm{e_j}+Rc\textstyle\sum_k\alpha_k\norm{e_k},\\
+\text{(H)}&\quad\norm{\nabla^2o_j[a,b]}\le K\bigl(4\norm{a_j}\norm{b_j}+2\norm{a_j}\sigma_b+2\norm{b_j}\sigma_a+\textstyle\sum_{k\ne j}\alpha_k\norm{a_k}\norm{b_k}+\sigma_a\sigma_b\bigr).
+\end{align*}
+All six bounds were checked against finite differences on random instances (worst ratio $0.91$). \checkme\ (D4) in particular.
+
+\emph{Step 2 (four-point identity).} For a $C^2$ map $G$, with $A=x^{10}-x^{00}$, $B=x^{01}-x^{00}$, $B'=x^{11}-x^{10}$, $r=B'-B$, $z_u=(1-u)x^{00}+ux^{10}$, $y_u=(1-u)x^{01}+ux^{11}$, $w_{u,t}=(1-t)z_u+ty_u$:
+\begin{equation}\label{eq:four}
+D_SD_TG=\int_0^1\nabla G(y_u)[r]\,du+\int_0^1\!\!\int_0^1\nabla^2G(w_{u,t})\bigl[A,(1-u)B+uB'\bigr]\,dt\,du .
+\end{equation}
+All evaluation points are convex combinations of the four inputs. (The usual parallelogram $p+ta+ub$ may leave the ball, since $x^{10}+x^{01}-x^{00}$ need not have norm $\le\rho$.)
+
+\emph{Step 3 (tracked quantities).} After layer $\ell$: $P_\ell$ = the largest first difference of a position along a group it does not belong to ($\norm{A_j},\norm{A'_j}$ for $j\notin S$; $\norm{B_j},\norm{B'_j}$ for $j\notin T$); $Q'_\ell$ = the largest mixed difference at positions in $S\cup T$; $Q_\ell$ = the largest mixed difference elsewhere. Trivially every first difference is $\le O_\ell=2\rho_\ell$. At layer 0, $P=Q=Q'=0$.
+
+\emph{Step 4 (one layer with residual).} The layer is $G(x)=x+\sum_hF^h(x)$, so $D_SD_Th^{(\ell)}_j=r^{(\ell-1)}_j+\sum_hD_SD_TF^h_j$, and similarly for first differences: the residual carries the input differences unchanged. Put $E=P+\mu\abar O$. Positions outside a group carry total weight $\le1$; each group has at most $\mu$ positions of weight $\le\abar$. Hence $\sum_k\alpha_k\norm{A_k}\le E$ for $j\notin S$, and $\sum_k\alpha_k\norm{r_k}\le Q+2\mu\abar Q'$. Applying (G) along a segment and (G), (H) inside~\eqref{eq:four}:
+\begin{enumerate}[label=(\alph*), leftmargin=2em]
+\item $j\notin S$: $P_\ell\le P+HK'E$.
+\item $j\notin S\cup T$: $\norm{a_j},\norm{b_j}\le P$, $\sigma_a,\sigma_b\le E$, $\sum_{k\ne j}\alpha_k\norm{a_k}\norm{b_k}\le P^2+2\mu\abar OP$, so the Hessian term is $\le K(10P^2+8\mu\abar OP+\mu^2\abar^2O^2)\le10KE^2$ and $Q_\ell\le Q+H\bigl(K'(Q+\mu\abar Q')+10KE^2\bigr)$.
+\item $j\in S$ (or $T$): now $\norm{a_j}\le O$; with $P\le O$, $\mu\abar\le1$, $E\le2O$ the Hessian term is $\le13KOE$ and $Q'_\ell\le Q'+H\bigl(K'(Q'+Q+\mu\abar Q')+13KOE\bigr)$.
+\end{enumerate}
+
+\emph{Step 5 (induction).} $P_\ell\le p_\ell\mu\abar$, $Q'_\ell\le p'_\ell\mu\abar$, $Q_\ell\le\theta_\ell\mu^2\abar^2$: substitute into (a)--(c) and use $\mu\abar\le1$; this is exactly~\eqref{eq:rec}. Since $\istar\notin S\cup T$, $\norm{D_SD_Th^{(L)}_\istar}\le Q_L$.
+\end{proof}
+
+\paragraph{Step 4$'$ for Theorem~\ref{thm:smooth}.} The MLP acts position-wise. With $\tilde P,\tilde Q',\tilde Q$ the bounds after attention and $\tilde O=2\tilde\rho$, the identity~\eqref{eq:four} for $G=f$ at one position gives $\norm{D_SD_Th_j}\le(1+M)\norm{\tilde r_j}+M'\norm{\tilde A_j}\max(\norm{\tilde B_j},\norm{\tilde B'_j})$, hence
+\begin{equation}\label{eq:recmlp}
+p_\ell=(1+M_\ell)\tilde p_\ell,\qquad p'_\ell=(1+M_\ell)\tilde p'_\ell+2M'_\ell\tilde\rho_\ell\tilde p_\ell,\qquad\theta_\ell=(1+M_\ell)\tilde\theta_\ell+M'_\ell\tilde p_\ell^{\,2}.
+\end{equation}
+The only term through which the MLP changes the order in $N$ is $M'\tilde P^2$; for ReLU $M'=\infty$, matching Proposition~\ref{prop:lip}.
+
+\section{Numerical evidence}
+
+\begin{center}
+\small
+\begin{tabular}{@{}>{\raggedright\arraybackslash}p{6.4cm}>{\raggedright\arraybackslash}p{4.2cm}>{\raggedright\arraybackslash}p{4.8cm}@{}}
+\toprule
+Experiment & Quantity & Slope in $n$ ($n=8$--$64$) \\
+\midrule
+E5, $\Pzero$, construction of Prop.~\ref{prop:Ffree} in $\Pcls$ & $\min\norm{D_SD_Th}$ over 512 designs & $-1.84$, $-1.89$ (local $-1.95$) \\
+E5, network optimised against the theorem & same & $-2.6$, $-2.3$ \\
+E5, $\Fcls$ control ($W_Q\sim n$) & same & $-0.88$ \\
+E5-MLP, ReLU construction of width $n^2$ & margin after rescaling to $\Lip=1$ & $-1.45$ ($\beta=6$), $-1.80$ ($\beta=2$) \\
+E5-MLP, same with GELU, $M'\le10$ & $\min\norm{D_SD_Th}$ & $-2.3\ldots-3.1$ \\
+Random GELU / SwiGLU decoders & median $\norm{D_SD_Th_\istar}$, $N=64$--$1024$ & $-1.97$, $-1.96$ \\
+\bottomrule
+\end{tabular}
+\end{center}
+The early E4/E5 experiments were designed as falsification attempts: search for a network/input violating the proposed construction or theorem, including optimization of the mixed difference against the theorem. A verified counterexample would refute the claim; failure to find one is only absence of a witness in a finite heuristic search. The later slope and bound comparisons answer separate empirical questions and do not replace the analytic or Lean proof.
+The recurrences~\eqref{eq:rec}, \eqref{eq:recmlp} hold on all tested networks. The worst-case constants are vacuous by $10^{10}$--$10^{40}$ at these $n$, almost entirely because of $\Delta=2\beta\rho^2$ with $\rho$ growing through the residual. The directional instance ratios have been recomputed from the checked-in source and generated designs. They remain exploratory numerical estimates: the floating-point SVD rank decisions are not interval-certified, and the bound has not been Lean-formalized.
+
+A focused SwiGLU rerun at $d=8,L=H=2$ gives a median mixed-difference slope $-1.960$ over $N=64$--$1024$ (8 seeds per $N$). We also compared the measured mixed difference with its layerwise theorem bound $16\theta_L e^{2\Delta}/N^2$ in two norm regimes. In the lower-norm regime $(\beta,R,M_{\rm target})=(0.05,0.25,0.01)$, the length hypothesis holds for every tested $N$ and all 40 observations are below the bound, though the bound is about $10^{10.4}$ times the median at $N=1024$. The original scaling regime does not meet the length hypothesis. These are finite float64 experiments on sampled networks; the coefficient $8$ in the paper is the PC-margin bound and is not the mixed-difference bound.
+
+In the lower-norm run, a numerical decomposition attributes about $5.19$ decimal orders of the final gap to scalarizing $(p,p',\theta)$ into one envelope; about $5.26$ orders remain between the coordinate paper recurrence and observed median. The explicit SwiGLU curvature terms contribute only about 2% of each one-step factor in this setting; attention terms dominate. This is diagnostic bookkeeping, not a new theorem or a proof that individual terms can be removed.
+
+\section{What I would like checked}
+\begin{enumerate}[leftmargin=*]
+\item Step 0: the convex-hull argument and the decoder condition $\min(S\cup T)\ge N/2$.
+\item Step 1: the bounds (D1)--(D6), especially (D4), and the assembly into (G), (H) for the full variable $x_j$.
+\item Step 2: identity~\eqref{eq:four}.
+\item Step 4: the constants $10$ and $13$ and the use of $P\le O$, $\mu\abar\le1$.
+\item Independent review of Step 4$'$ and derivative constants. The abstract smooth-MLP step and SwiGLU constants are Lean-checked; GELU constants are not yet formalized. External review is deferred until after publication.
+\item Independent review after publication of Proposition~\ref{prop:lip}, including its corrected explicit constant and finite ReLU realisation.
+\end{enumerate}
+
+\paragraph{Known weaknesses.} The factor $e^{2\Delta_{\max}}$ makes the bound meaningful only for $N\gg e^{\Delta_{\max}}$. We conjecture that only the selective head's own $e^{\Delta}$ is needed. The directional recurrence has been numerically evaluated on the checked-in experiment designs, but the resulting float64 table is not interval-certified. LayerNorm is not covered. For ReLU MLPs of polynomial width the true rate is open (between $n^{-2}$ and $n^{-1}$; width $n^2$ gives $n^{-3/2}$).
+
+\paragraph{Related work.} Bounds for one retrieval are known: single-token sensitivity $O(1/n)$ under bounded weights (Hahn, TACL 2020), dispersion of softmax and ``sharpness needs large weights'' (Veli\v{c}kovi\'c, Perivolaropoulos, Barbero, Pascanu, ICML 2025), logit scaling $\sim\log n$ (Chiang \& Cholak 2022; Nakanishi 2025; Chen, Lin, Polyanskiy, Rigollet, ICLR 2026). Lower bounds for composition count bits (dimension and precision): Peng, Narayanan, Papadimitriou 2024; Sanford, Hsu, Telgarsky 2023, 2024; Chen, Peng, Wu 2024. Veli\v{c}kovi\'c et al.\ discuss qualitatively (their App.~C) that residual connections and $Q,K$ can re-amplify the logit spread across layers; Proposition~\ref{prop:Ffree} is that mechanism, and Theorems~\ref{thm:2hop}, \ref{thm:smooth} quantify its cost in norms. I found no prior bounds on the margin of multi-hop composition under norm constraints.
+
+\end{document}

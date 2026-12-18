@@ -1,0 +1,50 @@
+\section{Proof of the One-Head Comparison}
+\label{sec:one-head-proof}
+
+The uniform head preserves the entire table. Distances between codes constrain the margin, and curvature limits how one row edit can affect the response to another.
+
+\paragraph{Two distances determine the Lipschitz optimum.}
+For two codes $X,X'$ with different answers $a,b$, the two margin inequalities give
+\[
+ 2\gamma\le(w_a-w_b)(f(X)-f(X'))
+ \le\sqrt2 M\|X-X'\|.
+\]
+The residual contributes zero to the answer, and $\|w_a-w_b\|=\sqrt2$. The same estimate holds in the smooth class by integrating along the segment inside the ball.
+Changing the query on the identity table gives distance $\sqrt2$. With query $s$, change row $k\ne s$ of the constant-$k$ table to $s$. This changes the answer from $k$ to $s$ at distance $\sqrt2 t$. Hence $\gamma\le M\delta$.
+
+Conversely, prescribe $f(X)=M\delta e_y$ in the answer block for each code with answer $y$, and set $f(0)=0$.
+Different answers require a different query or table row, so their codes are at least $\sqrt2\delta$ apart. Each code has norm at least one. These data are $M$-Lipschitz and extend with the same constant by Kirszbraun's theorem \citep{azagra2018extension}. Appendix~\ref{app:extension} gives the finite-data proof used in Lean.
+
+\paragraph{A polynomial ReLU witness.}
+For $X=(q,T,\cdot)$, define
+\[
+ L_T(v)_j=\max_i\min(v_i,T_{ij}),\qquad z=L_T(L_T(q)).
+\]
+On a code, $L_T(b e_i)=\min(b,t)e_{\pi(i)}$ for $b\ge0$, even if several rows have the same image. Thus $z=\delta e_y$. Write only to the answer block, with
+\[
+ f_j=\tfrac M4[z_j-\max(\{0\}\cup\{z_i:i\ne j\})]_+ .
+\]
+This gives a gap $M\delta/4$. For arbitrary signed inputs at distance $D$, min and max preserve the coordinatewise change bound $D$ even when $T$ is reused. Each output changes by at most $MD/2$. Only a strict positive winner can have nonzero output, so the difference has at most two nonzero coordinates. This proves global Lipschitz continuity with constant at most $M$, and $f(0)=0$.
+
+Each min or max uses three ReLU units, including a signed relay. Two sets of $n^2$ minima and three sets of $n$ balanced maximum trees compute the two lookups and rivals. Pad trees to $2^d$ leaves by repetition. Carry $T$ through the first $d+1$ layers and $z$ through the $d$ rival layers with two units per scalar per layer. The final $n$ positive parts give~\eqref{eq:uniform-size} and depth $3d+3$ without skip connections.
+
+\paragraph{Curvature limits the interaction.}
+Use the two switches of Section~\ref{sec:introduction} with any three distinct $s,u,v$ and $(a,b)=(u,v)$. The codes form a parallelogram with edge lengths $\sqrt2 t$ and $2t$, since one switch edits a single row and the other edits two different rows. Its entire surface lies in the ball of radius $1+R$ by convexity. Integrating the Hessian over the parallelogram bounds the mixed difference of $f$ by $M'(\sqrt2 t)(2t)$. Summing the four margin inequalities gives
+\[
+ 4\gamma\le\sqrt2 M'(\sqrt2 t)(2t)=4M't^2.
+\]
+Consequently, matching the ReLU witness for $N\ge R$ requires $M'\ge MN/(4R)$.
+
+\paragraph{Smooth attainment.}
+Project the state onto $x=(q,T)$ and set $r=\|x\|$, $u=(1+r^2)^{-1}$. Write $cuF$ in the answer block, where $F=(T^\top)^2q$. The trilinear map $(x_1,x_2,x_3)\mapsto T_1^\top T_2^\top q_3$ has norm at most one by the Frobenius bound. Differentiating its diagonal gives
+\[
+ \|F\|\le r^3,\quad \|DF\|\le3r^2,\quad \|D^2F\|\le6r .
+\]
+Since $\|Du\|\le2ru^2$ and $\|D^2u\|\le2u^2+8r^2u^3$, the product rule with $v=r^2u\le1$ and $ru\le1/2$ gives
+\[
+\begin{aligned}
+ \|Df\|&\le c(3v+2v^2)\le5c,\\
+ \|D^2f\|&\le c ru(6+14v+8v^2)\le14c.
+\end{aligned}
+\]
+These global bounds meet both budgets. On the codes, $T^\top e_i=t e_{\pi(i)}$ and $r^2=1+nt^2$. The gap is exactly $ct^2/(2+nt^2)$, so $N^2\gamma_N\to cR^2/2>0$. Together the bounds prove Theorem~\ref{thm:comparison}.\hfill$\square$

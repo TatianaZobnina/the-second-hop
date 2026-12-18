@@ -1,0 +1,168 @@
+\section{Model and Main Results}
+\label{sec:model}
+
+\paragraph{Task and margin.}
+Write $[n]=\{1,\ldots,n\}$ and $N=n+1$.
+States lie in a real Banach space $E$, typically $\mathbb R^d$ with the Euclidean norm.
+A single embedding $e$ maps each table token $(j,k)$ and each distinct query token $\mathrm{start}(s)$ to a vector of norm at most one.
+For any map $\pi:[n]\to[n]$ and $s\in[n]$, set
+\[
+ h_j^{(0)}=e(j,\pi(j))\quad(j\le n),\qquad
+ h_N^{(0)}=e(\mathrm{start}(s)).
+\]
+Each class $c$ has a continuous linear readout $w_c\in E^*$ with $\|w_c\|\le1$.
+A decoder solves the task with margin $\gamma>0$ if, for every $\pi,s$, with $y=\pi(\pi(s))$, and every $c\in[n]\setminus\{y\}$,
+\begin{equation}\label{eq:margin}
+ (w_y-w_c)(h_N^{(L)})\ge\gamma .
+\end{equation}
+
+\paragraph{Causal decoder.}
+Layer $\ell\in[L]$ uses a set $\mathcal H_\ell$ of $H_\ell$ heads drawn from a finite index set.
+For each active head $h$, the logit form $B_\ell^h:E\times E\to\mathbb R$ is continuous bilinear and the value map $V_\ell^h:E\to E$ is continuous linear.
+Their operator norms satisfy
+$\|B_\ell^h\|\le\beta_\ell$ and $\|V_\ell^h\|\le R_\ell$.
+In Euclidean coordinates these operators absorb the query--key and output--value matrix products, respectively.
+Writing $x_i=h_i^{(\ell-1)}$, the layer computes
+\begin{equation}\label{eq:decoder}
+\begin{aligned}
+ \alpha_{ij}^h&=\frac{\exp B_\ell^h(x_i,x_j)}
+ {\sum_{r\le i}\exp B_\ell^h(x_i,x_r)}\quad(j\le i),\\
+ u_i&=x_i+\sum_{h\in\mathcal H_\ell}\sum_{j\le i}
+             \alpha_{ij}^h V_\ell^h x_j,\\
+ h_i^{(\ell)}&=g_\ell(u_i),\qquad g_\ell=\mathrm{id}+f_\ell .
+\end{aligned}
+\end{equation}
+The mask includes the current token. There is no layer normalization.
+
+\paragraph{Radii and local regularity.}
+All norm budgets and radii are nonnegative.
+Choose $\rho_0\ge1$ and define
+\begin{equation}\label{eq:radii}
+ \tilde\rho_\ell=(1+H_\ell R_\ell)\rho_{\ell-1},\qquad
+ \rho_\ell=(1+M_\ell)\tilde\rho_\ell .
+\end{equation}
+In the attention-only case set $f_\ell=0$ and $M_\ell=M'_\ell=0$.
+In the smooth case require $f_\ell(0)=0$ and a radius $r_\ell\ge\tilde\rho_\ell$.
+At every $x$ with $\|x\|\le r_\ell$, including boundary points, $f_\ell$ is $C^2$ at $x$ and, for all $a,b\in E$,
+\begin{equation}\label{eq:local}
+\begin{aligned}
+ \|Df_\ell(x)\|&\le M_\ell,\\
+ \|D(z\mapsto Dg_\ell(z)[a])(x)[b]\|
+ &\le M'_\ell\|a\|\|b\|.
+\end{aligned}
+\end{equation}
+The second line bounds the Hessian action of $f_\ell$ since the identity has zero second derivative.
+Convex averaging gives $\|u_i\|\le\tilde\rho_\ell$ by induction, and integration along $[0,u_i]$ gives $\|h_i^{(\ell)}\|\le\rho_\ell$.
+
+\subsection{A multilayer margin bound}
+For Theorem~\ref{thm:smooth} assume $n\ge5$, $L\ge1$, and choose any common logit range bound $\Delta$ satisfying
+\begin{equation}\label{eq:length}
+ 2\beta_\ell\rho_{\ell-1}^2\le\Delta\quad(\ell\in[L]),
+ \qquad 4e^\Delta\le N .
+\end{equation}
+Only the $L$ actual layers enter these conditions.
+
+\begin{theorem}[Multilayer margin bound]\label{thm:smooth}
+Under~\eqref{eq:length}, every decoder satisfying~\eqref{eq:margin} and the regularity assumptions above, including~\eqref{eq:local}, obeys
+\begin{equation}\label{eq:pc-bound}
+ \gamma\le \frac{8\,\theta_L\exp(2\Delta)}{N^2},
+\end{equation}
+with $\theta_L$ given by~\eqref{eq:rec}--\eqref{eq:recmlp}. This includes attention alone by setting $f_\ell=0$ and $M_\ell=M'_\ell=0$.
+\end{theorem}
+
+\paragraph{Computing the coefficient.}
+Start from $(p_0,p'_0,\theta_0)=(0,0,0)$.
+At layer $\ell$, write $(p,p',\theta)$ for the preceding triple, $\rho=\rho_{\ell-1}$, and omit $\ell$ on the layer budgets.
+Set
+\[
+ c=1+2\beta\rho^2,\quad K=4R\beta\rho c,\quad
+ K'=2Rc,\quad O=2\rho .
+\]
+Define the two Hessian contributions
+\[
+\begin{aligned}
+ F&=K(4p^2+4pO+O^2/2),\\
+ F'&=K(9Op/2+4O^2).
+\end{aligned}
+\]
+The attention update is
+\begin{equation}\label{eq:rec}
+\begin{aligned}
+ \tilde p&=(1+HK')p+HK'O,\\
+ \tilde p'&=(1+2HK')p'+HK'\theta+HF',\\
+ \tilde\theta&=(1+HK')\theta+HK'p'+HF .
+\end{aligned}
+\end{equation}
+For attention alone set $(p_\ell,p_\ell^\prime,\theta_\ell)=(\tilde p,\tilde p^\prime,\tilde\theta)$.
+With residual MLPs set
+\begin{equation}\label{eq:recmlp}
+\begin{aligned}
+ p_\ell&=(1+M)\tilde p,\\
+ p'_\ell&=(1+M)\tilde p'+2M'\tilde\rho_\ell\tilde p,\\
+ \theta_\ell&=(1+M)\tilde\theta+M'\tilde p^2 .
+\end{aligned}
+\end{equation}
+Thus for fixed depth, head counts, and budgets, choosing $\rho_0=1$ and $\Delta=\max_\ell 2\beta_\ell\rho_{\ell-1}^2$ gives an $O(N^{-2})$ bound uniform in width.
+Both the coefficient and the length threshold depend on these resources.
+
+\subsection{Three classes on one uniform head}
+\label{sec:fixed-head}
+
+Fix $R,M,M'>0$. Use Euclidean query, table and answer blocks of sizes $n,n^2,n$, with the Frobenius norm on tables. Encode $(j,k)$ by the matrix unit $E_{jk}$ and the start token by $e_s$ in its own block, leaving other entries zero. Use one layer with one head, $B=0$ and $V=R P_{\rm table}$, where $P_{\rm table}$ is the orthogonal projection. Read the answer coordinates. Including the query in the average gives
+\begin{equation}\label{eq:uniform-code}
+ X=u_N=(e_s,T,0),\quad T_{jk}=t\mathbf1_{k=\pi(j)},\quad t=R/N.
+\end{equation}
+Only $f$ varies. It is shared across rows and inputs of a given length, with $f(0)=0$. Write $\Gamma$ for the supremum of the worst-case margin in each class.
+The Lipschitz class requires $\operatorname{Lip}(f)\le M$ globally.
+Its ReLU subclass allows bias-free networks with at most $3d+3$ hidden layers and $U_n$ hidden units, where $d=\lceil\log_2 n\rceil$ and
+\begin{equation}\label{eq:uniform-size}
+ U_n=6n^2+9n(2^d-1)+2n^2(d+1)+2nd+n.
+\end{equation}
+The smooth class imposes~\eqref{eq:local} with budgets $M,M'$ on a ball of radius at least $1+R$.
+
+\begin{theorem}[One-head comparison]\label{thm:comparison}
+For $n\ge3$, let $\delta=\min(1,t)$ and $c=\min(M/5,M'/14)$. On~\eqref{eq:uniform-code},
+\begin{align*}
+ \Gamma_{\rm Lip}&=M\delta,\\
+ M\delta/4\ &\le\Gamma_{\rm ReLU}\le M\delta,\\
+ \frac{ct^2}{2+nt^2}\ &\le\Gamma_{\rm sm}\le\min(M\delta,M't^2).
+\end{align*}
+The Lipschitz maximum is attained. At fixed budgets the first two suprema are $\Theta(N^{-1})$ and the third is $\Theta(N^{-2})$.
+If $N\ge R$ and $MN>4M'R$, the explicit ReLU witness achieves $MR/(4N)>\Gamma_{\rm sm}$.
+\end{theorem}
+
+\subsection{Other resource tradeoffs}
+The uniform head leaves both lookups to the MLP. Three heads can perform the first lookup and reduce the hidden-unit budget to $O(n^2)$.
+For the next two propositions, allow arbitrary embeddings and readouts within the original unit budgets, one attention layer with per-head budgets $\beta,R$, and $f(0)=0$, $\operatorname{Lip}(f)\le M$ globally. See Appendix~\ref{app:three-heads} for proofs.
+
+\begin{proposition}[Polynomial ReLU witness]\label{prop:relu}
+Let $M,R>0$ and $e^{\beta/\sqrt 3}\ge2$.
+For each $n\ge1$ a three-head Euclidean decoder of state dimension $5n+2n^2$ achieves
+\[
+ \gamma\ge\frac{MR}{4\sqrt 3\,(N+1)} .
+\]
+Its bias-free ReLU MLP has $2\lceil\log_2 n\rceil+2$ hidden layers and at most $18n^2$ hidden units in total.
+\end{proposition}
+
+\begin{proposition}[Variable heads]\label{prop:optimal}
+For $n\ge2$ and at most $H$ heads, every such Lipschitz decoder satisfies
+\begin{equation}\label{eq:one-upper}
+ \gamma\le\frac{2HR(1+M)e^{2\beta}}{N}.
+\end{equation}
+This upper bound also holds without $f(0)=0$.
+Fix $H\ge3$ and budgets as in Proposition~\ref{prop:relu}.
+The supremum of attainable uniform margins is $\Theta(1/N)$ both over the full Lipschitz class and over its ReLU subclass with depth and unit counts bounded by Proposition~\ref{prop:relu}.
+\end{proposition}
+Parameters and dimension may depend on $n$.
+
+\paragraph{Sharpness of the smooth bound.}
+The smooth witness in Theorem~\ref{thm:comparison} uses a rational function and quadratic state dimension. Two layers attain the same exponent with a standard activation and linear width.
+
+\begin{proposition}[SwiGLU attainability]\label{prop:swiglu}
+For every $n\ge5$ there is a two-layer causal SwiGLU decoder of state dimension $5n$ satisfying Theorem~\ref{thm:smooth} with $\Delta=1/4$. Each layer has two heads with budgets $\beta=1/20$, $R=1/4$, and each SwiGLU matrix has operator norm $1/5$. The worst-case margins $\gamma_N$ of these decoders satisfy
+\begin{equation}\label{eq:swiglu-limit}
+ \lim_{N\to\infty} N^2\gamma_N
+ =\frac{e^{1/40}-1}{2560}>0 .
+\end{equation}
+\end{proposition}
+The weights may depend on $N$ but are shared by all tables and queries of that length. Thus no $o(N^{-2})$ bound holds uniformly in width under the smooth hypotheses. The limit concerns this family and leaves the optimal constant open.

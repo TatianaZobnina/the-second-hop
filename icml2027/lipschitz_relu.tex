@@ -1,0 +1,47 @@
+\section{Linear-Width Sharpness with SwiGLU}
+\label{sec:sharpness}
+
+The term $M'\tilde P^2$ in~\eqref{eq:actual-mlp} controls the interaction created by the MLP at the query.
+For example, consider the bias-free SwiGLU block \citep[Eq.~6]{shazeer2020glu}
+\[
+ f(x)=W_2\bigl(\phi(W_1x)\odot W_3x\bigr),
+ \qquad \phi(t)=\frac{t}{1+e^{-t}},
+\]
+where $\phi$ acts coordinatewise and $\odot$ denotes coordinatewise multiplication.
+On a Euclidean ball of radius $r_\ell\ge\tilde\rho_\ell$, write $C=\|W_1\|\|W_2\|\|W_3\|$.
+The bounds in~\eqref{eq:local} hold with
+\begin{equation}\label{eq:swiglu-local}
+ M=2.1Cr_\ell,\qquad
+ M'=C(2.2+0.5\|W_1\|r_\ell).
+\end{equation}
+Indeed, $f(0)=0$ and the product rule gives these constants from $|\phi(t)|\le |t|$, $|\phi'|\le1.1$, $|\phi''|\le0.5$ and $\|u\odot v\|_2\le\|u\|_2\|v\|_2$.
+For completeness, put $z=t/2$.
+Then $\phi''(t)=(1-z\tanh z)/(2\cosh^2 z)$, so $|\phi''|\le 1/2$ since $0\le z\tanh z\le |z|\le\cosh^2 z$.
+On $t\ge0$, $\phi'$ peaks at $t=2z_*$ where $z_*\tanh z_*=1$.
+There $\phi'=(1+z_*)/2<1.1$, since $e^{2.4}>11$ implies $z_*<1.2$.
+The identity $\phi'(-t)=1-\phi'(t)$ gives the same absolute bound on the negative axis.
+We verified the derivative bounds in Lean.
+This places SwiGLU within Theorem~\ref{thm:smooth}.
+
+\begin{proof}[Proof of Proposition~\ref{prop:swiglu}]
+Use five orthogonal $n$-dimensional blocks for keys, values, queries, first pointers and answers. Row $j$ stores key $e_j/2$ and value $e_{\pi(j)}/2$. The final token stores query $e_s$. All other coordinates start at zero.
+
+Each layer reads a source block and writes to a fresh destination block. The first maps query to pointer and the second maps pointer to answer. Suppose the final source is $a e_i$. The first head compares source to key by their inner product times $1/20$, giving logit $a/40$ at row $i$ and zero elsewhere. Write $t=e^{a/40}-1$ and $Z=N+t$, including the query itself. The head copies values to the destination with scale $1/4$. A uniform head uses the same map scaled by $-N/Z$.
+The resulting coefficient before the value map is
+\[
+ \frac{\exp((a/40)\mathbf 1_{j=i})}{Z}
+ -\frac{N}{Z}\frac1N
+ =\frac{t}{Z}\mathbf 1_{j=i}.
+\]
+Cancellation holds row by row even for repeated values. The destination therefore receives $z e_{\pi(i)}$ with $z=t/(8Z)$. Both heads and the MLP preserve all keys and values, including on shorter prefixes.
+
+Let $P$ project onto the destination coordinates and take $W_1=W_3=P/5$, $W_2=P^\top/5$.
+The destination starts at zero and the gate acts coordinatewise. After the residual update, the selected amplitude is
+\[
+ A_N(a)=z+\tfrac15\phi(z/5)(z/5)=z+O(z^2).
+\]
+Starting at $a_0=1$, set $a_\ell=A_N(a_{\ell-1})$. These amplitudes determine both compensation factors before the input is chosen. Unit coordinate readouts on the answer block give score $a_2$ to $\pi(\pi(s))$ and zero to every competitor, so $\gamma_N=a_2$.
+
+Now $Na_1\to(e^{1/40}-1)/8$. Since $a_1\to0$, we have $e^{a_1/40}-1\sim a_1/40$ and hence $a_2\sim a_1/(320N)$, proving~\eqref{eq:swiglu-limit}.
+For admissibility, $N/Z\le1$ bounds the compensating head. Using~\eqref{eq:swiglu-local} with $\rho_0=1$, $C=1/125$ and $r_\ell=\tilde\rho_\ell$ gives $\rho_1=1.5378$ and $r_2=2.3067$. Thus $2\beta\rho_{\ell-1}^2\le1/4$ in both layers and $4e^{1/4}<6\le N$. Appendix~\ref{app:structured} gives a finite lower bound.
+\end{proof}

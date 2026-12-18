@@ -1,0 +1,106 @@
+\clearpage
+\section{One-Layer Proofs and Circuit Budgets}
+\label{app:three-heads}
+\subsection{Trading two additional heads for fewer ReLU units}
+\label{sec:relu}
+We prove Propositions~\ref{prop:relu} and~\ref{prop:optimal} with the global Lipschitz budget of Section~\ref{sec:model}.
+The construction stores the first pointer and a scaled copy of the entire table in separate coordinates.
+A single positionwise MLP can then distinguish all answer classes at scale $1/N$.
+
+\begin{proof}[Proof of Proposition~\ref{prop:relu}]
+\textbf{Three heads.}
+Use mutually orthogonal Euclidean blocks for the key, value, pair, query, retrieved pointer, table and answer.
+Write $e_j$ and $e_{jk}$ for standard basis vectors in the appropriate blocks.
+Embed a pair $(j,k)$ as
+$(e_j\oplus e_k\oplus e_{jk})/\sqrt3$ in the first three blocks and the start token as $e_s$ in the query block.
+All other coordinates vanish, so both types of token have unit norm.
+
+Set $b=\beta/\sqrt3$, $Z=e^b+N-1$, $\lambda=N/Z$ and $\kappa=(e^b-1)/Z$.
+Head one has logit form $\beta\langle x_{\rm query},y_{\rm key}\rangle$.
+Heads two and three have zero logits.
+The first two value maps copy the value block into the retrieved pointer block with multipliers $R$ and $-\lambda R$.
+Head three copies the pair block into the table block with multiplier $R$.
+These maps respect the budgets since $\lambda\le1$.
+
+The final row sees all $N$ tokens, including itself.
+Head one assigns weight $e^b/Z$ to row $s$ and $1/Z$ elsewhere.
+Head two subtracts $\lambda/N=1/Z$ times each value, cancelling all other rows.
+The query token has zero value and pair blocks.
+Writing $r=R/\sqrt3$, the two new blocks of the post-attention query $u_N$ are therefore
+\begin{equation}\label{eq:relu-encoding}
+ r\kappa e_{\pi(s)},\qquad
+ \frac rN\sum_{j=1}^n e_{j,\pi(j)} .
+\end{equation}
+The residual preserves the query block and leaves the answer block zero.
+
+\textbf{Reading the table.}
+For any MLP input, denote the pointer and table coordinates by $p_k$ and $T_{kc}$. Define
+\[
+\begin{aligned}
+ z_c&=\max_k\min(p_k,T_{kc}),\\
+ b_c&=\max\bigl(\{0\}\cup\{z_j:j\ne c\}\bigr).
+\end{aligned}
+\]
+Write $f_c=(M/4)[z_c-b_c]_+$ in the answer block and zero elsewhere. The same map acts at every position.
+On~\eqref{eq:relu-encoding}, only $k=\pi(s)$ can give a positive minimum, and only for $c=y=\pi(\pi(s))$. Hence $z=\delta e_y$, where
+\[
+ \delta=r\min\{\kappa,1/N\}\ge r/(N+1).
+\]
+Indeed, $(e^b-1)(N+1)-Z=N(e^b-2)\ge0$.
+The answer block of the residual input is zero, so unit coordinate readouts give score $M\delta/4$ for $y$ and zero for every competitor. For $n=1$ the margin condition is vacuous.
+
+\textbf{Global Lipschitz bound.}
+For inputs at Euclidean distance $D$, every coordinate changes by at most $D$. Finite maxima and minima preserve this bound, so both $z_c$ and $b_c$ change by at most $D$. Each $f_c$ changes by at most $MD/2$.
+A positive output requires a strict positive winner. Thus each output has at most one nonzero entry, even on signed inputs. The difference has at most two, giving
+$\|f(x)-f(x')\|_2\le MD/\sqrt{2}$ even when the winner changes. Also $f(0)=0$.
+
+\textbf{Circuit size.}
+Set $d=\lceil\log_2 n\rceil$ and $m=2^d$.
+Each comparator costs three ReLU units since
+\[
+ \min(u,v)=u-[u-v]_+,\quad
+ \max(u,v)=v+[u-v]_+,
+\]
+and a signed scalar $t$ is $[t]_+-[-t]_+$. Linear decoding folds into the next linear map.
+After the $n^2$ minima, use $n$ balanced maximum trees for the scores, followed by $n$ more for the rivals. In the latter tree for $c$, replace leaf $c$ by zero. Pad each tree to $m$ leaves by repeating a leaf, preserving signed maxima.
+Carry each $z_c$ through the $d$ rival layers using two units per layer. With the final $n$ positive parts and linear output, this gives $2d+2$ hidden layers and
+\[
+ 3n^2+6n(m-1)+2nd+n\le18n^2
+\]
+hidden units, since $m<2n$ and $d\le n$.
+\end{proof}
+
+\begin{proof}[Proof of Proposition~\ref{prop:optimal}]
+Choose distinct $s,k$. Compare the constant table with value $k$ to the table obtained by changing row $k$ to $s$. At query $s$ the answers are $k$ and $s$.
+In each head, only row $k$ can change its logit or value. Order the two inputs separately for this head so that the first softmax denominator is at least the second.
+For the respective weights $a_i,b_i$, we have $a_i\le b_i$ for $i\ne k$. The head outputs $o,o'$ therefore satisfy
+\[
+\begin{aligned}
+ \|o-o'\| &\le R\Bigl(a_k+b_k+\sum_{i\ne k}(b_i-a_i)\Bigr)\\
+ &=2Ra_k\le 2Re^{2\beta}/N .
+\end{aligned}
+\]
+The equality uses normalization. The final inequality follows from logits in $[-\beta,\beta]$ and visibility of all $N$ rows.
+
+The query residual cancels. Summing over heads and applying the $(1+M)$-Lipschitz residual update bounds the distance between final states $x,x'$ by the right side of~\eqref{eq:one-upper}. In the original table order,
+\[
+ 2\gamma\le(w_k-w_s)(x-x')\le2\|x-x'\|.
+\]
+This proves~\eqref{eq:one-upper}. Proposition~\ref{prop:relu} supplies a common lower bound for both suprema, at least $MR/(8\sqrt3\,N)$ since $N+1\le2N$.
+\end{proof}
+
+The construction allows growing width and logarithmic MLP depth. The Lipschitz budget applies to the realized function. We impose no bound on the product of individual layer norms.
+
+\subsection{Finite Lipschitz extension}
+\label{app:extension}
+Here is the extension argument formalized for Theorem~\ref{thm:comparison}. Given finitely many pairs $(a_i,b_i)$ with $\|b_i-b_j\|\le M\|a_i-a_j\|$, replace $a_i$ by $Ma_i$ and precompose the resulting extension with $x\mapsto Mx$. It suffices to handle constant one. For each $x$, minimize
+\[
+ E_x(p)=\|u\|^2+\|v\|^2+t-4\langle x,u\rangle,\qquad p=(u,v,t),
+\]
+over the compact convex hull of $p_i=(a_i,b_i,\|a_i\|^2-\|b_i\|^2)$, and return $v$. The empty data set admits the zero extension.
+At a minimizer the directional derivative toward each point in the hull is nonnegative. At $x=a_i$, the point $p_i$ satisfies this same inequality since the derivative toward $p_j$ equals $\|a_i-a_j\|^2-\|b_i-b_j\|^2\ge0$ and depends affinely on the target.
+Adding the two inequalities for points $p,p'$ at inputs $x,x'$ toward each other gives
+\[
+ \|u-u'\|^2+\|v-v'\|^2\le2\langle x-x',u-u'\rangle.
+\]
+Completing the square gives $\|v-v'\|\le\|x-x'\|$. Taking $x=x'=a_i$ and $p'=p_i$ proves interpolation.

@@ -1,0 +1,45 @@
+\section{Introduction}
+\label{sec:introduction}
+
+Suppose a table sends $s$ to $u$ and $u$ to $a$.
+To answer a two-hop query starting at $s$, a model must use the value in one row to decide which row to read next.
+Even if the model always answers correctly, its winning score can approach that of its closest competitor.
+How large a gap can the model guarantee as the table grows?
+
+We study this question for a table of $n$ pairs $(j,\pi(j))$ followed by a query $s$, where $\pi\colon[n]\to[n]$ is arbitrary.
+The \emph{margin} is the smallest gap between the score of $\pi(\pi(s))$ and the highest score of any other class, over all tables and queries.
+We allow width to grow with $n$. We first bound the margin across decoders of fixed depth and then isolate the role of curvature by fixing the entire attention layer.
+
+\paragraph{What a single change reveals.}
+With bounded logits, softmax spreads its mass over the visible positions \citep{velickovic2025softmax}.
+Adapting the argument of \citet[Lemma~5]{hahn2020limitations} to late edits in our causal model gives an $O(1/n)$ change at the query. Every affected row sees at least half the input.
+Applying this estimate separately to two changes still gives only $O(1/n)$.
+The key is that the effect of changing one row depends on which row the first pointer selects.
+
+\paragraph{Four tables.}
+Fix distinct rows $s,u,v$ in the second half of the table.
+Let one bit choose whether $\pi(s)=u$ or $v$ and a second bit choose whether $(\pi(u),\pi(v))=(a,b)$ or $(b,a)$, with $a\ne b$.
+Keep all other rows fixed.
+The answers on inputs $00,01,10,11$ are $a,b,b,a$, respectively.
+Let $h_{ij}$ denote the final query representation for bits $i,j$ and let $\gamma$ be the margin. With linear readouts of norm at most one, the four score inequalities imply
+\[
+  2\gamma \le \|h_{00}-h_{01}-h_{10}+h_{11}\|.
+\]
+Applying the linear functional $w_a-w_b$ to the mixed difference gives at least $4\gamma$, and $\|w_a-w_b\|\le 2$.
+This mixed difference cancels any additive contribution that depends on just one bit.
+
+\paragraph{A width-independent bound (Theorem~\ref{thm:smooth}).}
+We show that this interaction is $O(n^{-2})$ in causal softmax transformers without layer normalization under the smoothness assumptions of Section~\ref{sec:model}.
+Placing the three rows late ensures that every position affected by either change attends over at least half the input.
+At an edited row, the local edit can have an order-one effect, while the other change reaches it with strength $O(1/n)$.
+When the query attends to that row, its attention weight contributes another factor of $O(1/n)$.
+Our layerwise argument also controls interactions spread across the unedited rows and changes in the attention weights themselves.
+The second derivative of a smooth residual MLP controls the interaction it creates from two first-order changes, each of size $O(1/n)$ at the query.
+The margin bound is uniform in width when depth, head count, and the bounds on norms and derivatives are fixed.
+The exponent is sharp. In Proposition~\ref{prop:swiglu}, a second head cancels the background weight of every unselected row. Each of two successive lookups then contributes a factor of order $1/N$, where $N=n+1$ includes the query.
+The coefficient can grow rapidly with depth and logit range, so finite-length estimates can be loose.
+
+\paragraph{A controlled comparison (Theorem~\ref{thm:comparison}).}
+One uniform head stores the entire table at scale $t=R/N$ and leaves the query intact. Let $M$ be the Lipschitz budget and $M'$ the additional curvature budget for smooth maps. For $0<t\le1$, reading a fixed row and following two pointers have the same optimal Lipschitz margin $Mt$. A linear map attains it for the fixed row. For two pointers, the four tables form a parallelogram on which curvature bounds the margin by $M't^2$.
+A normalized cubic attains the quadratic order at fixed positive budgets. When $0<t\le1$, a bias-free ReLU circuit with $O(n^2\log n)$ hidden units achieves at least $Mt/4$, so matching its margin requires $M'\ge M/(4t)$.
+Both constructions use the same quadratic state dimension. The two-layer SwiGLU family attains the smooth order at linear width.
