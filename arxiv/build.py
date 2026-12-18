@@ -19,6 +19,10 @@ def build(styles, out):
     files["references.bib"] = (PAPER / "references.bib").read_bytes()
     for name, digest in TEMPLATE.items():
         data = (styles / name).read_bytes()
+        # The distributed bibliography style adds one trailing space in a comment.
+        if (name == "icml2027.bst" and sha256(data).hexdigest() ==
+                "0ec3d5eb9b02efb7e0b44a32f3775882f42a743d0bdc618f34e6936309b98764"):
+            data = data.replace(b"natbib package \n", b"natbib package\n", 1)
         if sha256(data).hexdigest() != digest:
             raise ValueError(f"Different template version: {name}. See REPRODUCE.md")
         files[name] = data

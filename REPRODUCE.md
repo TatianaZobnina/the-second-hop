@@ -55,7 +55,14 @@ Install Tectonic. Obtain the LaTeX style bundle linked in the [ICML 2027 author 
 python3 arxiv/build.py /path/to/extracted/styles
 ~~~
 
-The [builder](arxiv/build.py) checks both style files against the SHA-256 hashes used for the preprint. If the conference changes the template, obtain the matching version before attempting an exact reconstruction. The builder compiles from a fresh extraction and writes main.pdf and arxiv-source.zip to reproduced/preprint/. These local outputs contain external material and are excluded from Git. The typeset date and PDF metadata can depend on build time.
+The [builder](arxiv/build.py) checks both style files against the SHA-256 hashes used for the preprint. The downloadable bibliography style has one additional trailing space on a comment line. For that specific SHA-256 digest the builder removes this space in memory before checking the archived digest. The files you supply remain unchanged. If the conference changes the template again, obtain the matching version before attempting an exact reconstruction. The builder compiles from a fresh extraction and writes main.pdf and arxiv-source.zip to reproduced/preprint/. These local outputs contain external material and are excluded from Git. The typeset date and PDF metadata can depend on build time.
+
+For a byte comparison with the archived PDF, use the original build timestamp with the same Tectonic version and resource bundle.
+
+~~~sh
+SOURCE_DATE_EPOCH=1797505940 python3 arxiv/build.py /path/to/extracted/styles
+cmp arxiv/dist/Sharp-Margins-Zobnina.pdf reproduced/preprint/main.pdf
+~~~
 
 ## Earlier material
 
