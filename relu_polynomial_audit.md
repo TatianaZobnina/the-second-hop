@@ -1,120 +1,151 @@
-# Математический аудит полиномиальной конструкции ReLU
+# A polynomial-size ReLU decoder for two-hop lookup
 
-> Историческая запись проекта по состоянию на 18 декабря 2026 года. Часть ранних опытов и служебных файлов осталась в локальном архиве. Актуальные результаты и команды проверки приведены в [README](README.ru.md).
+[Русский](relu_polynomial_audit.ru.md)
 
-16 декабря 2026 г. • [Proposition 3 и модель](icml2027/model_and_main_results.tex) • [исходное доказательство](icml2027/lipschitz_relu.tex)
+> Historical record as of 18 December 2026. Some early experiments and working files remain in the private archive. See the [README](README.md) for current results and commands.
 
-**Вердикт.** Для каждого $n\ge1$ конструкция выполняет все условия Proposition 3 с теми же бюджетами. Достаточно одного слоя внимания, трёх голов и общего для позиций ReLU-блока с $O(n^2)$ скрытых узлов и $2\lceil\log_2 n\rceil+2$ скрытыми слоями. При $n\ge2$ на каждой таблице и каждом запросе достигается точный зазор
-$$
+16 December 2026 · [Proposition 3 and model](icml2027/model_and_main_results.tex) · [original proof](icml2027/lipschitz_relu.tex)
+
+**Finding.** For every $`n\ge1`$ the construction meets the budgets of Proposition 3. It uses one attention layer, three heads and a shared positionwise ReLU block with $`O(n^2)`$ hidden units and $`2\lceil\log_2 n\rceil+2`$ hidden layers. For $`n\ge2`$ the exact gap on every table and query is
+
+```math
 \frac{MR}{4\sqrt3}\min\left\{\frac{e^{\beta/\sqrt3}-1}{e^{\beta/\sqrt3}+N-1},\frac1N\right\}
 \ge \frac{MR}{4\sqrt3(N+1)}.
-$$
-Для $n=1$ условие на все конкурирующие классы истинно по пустому множеству. Указанная величина тогда равна значению единственного логита. Утверждение о минимуме зазоров требует $n\ge2$.
+```
 
-## 1. Декодер и бюджеты
+For $`n=1`$ the condition over competitors holds vacuously. The expression then gives the only logit. A minimum over competing scores requires $`n\ge2`$.
 
-Пусть $M,R>0$, $N=n+1$, $E=\exp(\beta/\sqrt3)\ge2$, $Z=E+N-1$, $\lambda=N/Z$, $\kappa=(E-1)/Z$, $r=R/\sqrt3$. Сеть зависит от $n$ и бюджетов. Все параметры едины для всех $\pi:[n]\to[n]$ и $s\in[n]$.
+## 1. Decoder and budgets
 
-В ортогональной сумме семи блоков (ключ, значение, пара, запрос, указатель, таблица, ответ) размерности $5n+2n^2$ кодируем пару $(j,k)$ в первых трёх блоках как $(e_j,e_k,e_{jk})/\sqrt3$, а запрос в четвёртом как $e_s$. Прочие компоненты нулевые. Нормы обоих кодов равны единице.
+Set $`M,R>0`$, $`N=n+1`$, $`E=\exp(\beta/\sqrt3)\ge2`$, $`Z=E+N-1`$, $`\lambda=N/Z`$, $`\kappa=(E-1)/Z`$ and $`r=R/\sqrt3`$. Parameters may depend on $`n`$ and the budgets. They are fixed across all $`\pi:[n]\to[n]`$ and $`s\in[n]`$.
 
-Первая билинейная форма равна $\beta\langle x_{\rm query},y_{\rm key}\rangle$ и имеет норму $\beta$. Две другие нулевые. Первые две карты значений копируют блок значения в указатель с множителями $R,-\lambda R$, третья копирует пару в таблицу с множителем $R$. Это масштабированные частичные изометрии с нормами $R,\lambda R,R$, где $0<\lambda\le1$.
+Use seven orthogonal blocks for the key, value, pair, query, pointer, table and answer, with total dimension $`5n+2n^2`$. Encode $`(j,k)`$ as $`(e_j,e_k,e_{jk})/\sqrt3`$ in the first three blocks and the query as $`e_s`$ in the fourth. All other components vanish. Both codes have unit norm.
 
-На последней позиции маска включает и сам запрос. Его вклад в числители значений нулевой, в знаменатель первой головы он вносит единицу. У строки $j\le n$ суммарный коэффициент первых двух голов после вынесения $r$ равен
-$$
-\frac{1+(E-1)\mathbf1_{j=s}}Z-\frac{\lambda}{N}
-=\kappa\mathbf1_{j=s}.
-$$
-Компенсация происходит построчно, поэтому совпадения значений $\pi(j)$ допустимы. Третья голова равномерна. В результате
-$$
-p_k=r\kappa\mathbf1_{k=\pi(s)},\qquad T_{kc}=\frac rN\mathbf1_{c=\pi(k)}.
-$$
-Остаточная связь сохраняет запрос и нулевой блок ответа.
+The first bilinear form is $`\beta\langle x_{\rm query},y_{\rm key}\rangle`$ with norm $`\beta`$. The other two vanish. The first two value maps copy the value into the pointer with factors $`R,-\lambda R`$. The third copies the pair into the table with factor $`R`$. These scaled partial isometries have norms $`R,\lambda R,R`$, where $`0<\lambda\le1`$.
 
-## 2. Считывание
+At the last position the mask includes the query itself. Its value contributes zero to the numerators and its exponential weight contributes one to the first denominator. For row $`j\le n`$ the combined coefficient of the first two heads after factoring out $`r`$ is
 
-На любом вещественном состоянии берём его проекции $p,T$ и определяем
-$$
-z_c=\max_k\min(p_k,T_{kc}),\qquad
-b_c=\max\big(\{0\}\cup\{z_j:j\ne c\}\big),\qquad
-f_c=\frac M4[z_c-b_c]_+ .
-$$
-Здесь $f_c$ записывается в блок ответа, остальные блоки $f$ нулевые. Сразу $f(0)=0$. Одна и та же функция применяется на всех позициях. После неё внимание больше не вычисляется.
+```math
+\frac{1+(E-1)\mathbf{1}_{j=s}}Z-\frac{\lambda}{N}
+=\kappa\mathbf{1}_{j=s}.
+```
 
-Пусть $k_*=\pi(s)$ и $y=\pi(k_*)$. На кодах для $k\ne k_*$ минимум равен нулю вследствие неотрицательности таблицы. Для $k=k_*$ он равен $\delta=r\min(\kappa,1/N)$ при $c=y$ и нулю иначе. Следовательно, $z=\delta e_y$, $b_y=0$ и $f=(M\delta/4)e_y$ в ответном блоке. Координатные функционалы этого блока имеют норму один и дают те же логиты после $g=\mathrm{id}+f$. Достаточно заметить, что
-$$
+Cancellation occurs row by row, so repeated values of $`\pi(j)`$ are allowed. The third head is uniform. Thus
+
+```math
+\begin{aligned}
+&p_k=r\kappa\mathbf{1}_{k=\pi(s)},\\
+&T_{kc}=\frac rN\mathbf{1}_{c=\pi(k)}.
+\end{aligned}
+```
+
+The residual preserves the query and the zero answer block.
+
+## 2. Readout
+
+For any real state, take its projections $`p,T`$ and define
+
+```math
+\begin{aligned}
+&z_c=\max_k\min(p_k,T_{kc}),\\
+&b_c=\max\big(\{0\}\cup\{z_j:j\ne c\}\big),\\
+&f_c=\frac M4[z_c-b_c]_+ .
+\end{aligned}
+```
+
+Write $`f_c`$ into the answer block and set the other blocks of $`f`$ to zero. This gives $`f(0)=0`$. The same function acts at every position. No attention follows it.
+
+Let $`k_*=\pi(s)`$ and $`y=\pi(k_*)`$. On valid codes, for $`k\ne k_*`$ the minimum vanishes by nonnegativity of the table. For $`k=k_*`$ it equals $`\delta=r\min(\kappa,1/N)`$ when $`c=y`$ and zero otherwise. Thus $`z=\delta e_y`$, $`b_y=0`$ and $`f=(M\delta/4)e_y`$ in the answer block. Unit-norm coordinate functionals give the same logits after $`g=\mathrm{id}+f`$. The required inequality follows from
+
+```math
 (E-1)(N+1)-(E+N-1)=N(E-2)\ge0.
-$$
-Поэтому $\kappa\ge1/(N+1)$ и $1/N>1/(N+1)$. При $E=2$ нижняя оценка достигается точно. Случай $\pi(s)=s$ также включён.
+```
 
-## 3. Глобальная липшицевость
+Hence $`\kappa\ge1/(N+1)`$ and $`1/N>1/(N+1)`$. Equality in the lower bound holds at $`E=2`$. This includes the case $`\pi(s)=s`$.
 
-Для любых $x,x'$ положим $D=\|x-x'\|_2$. Каждая входная координата меняется не более чем на $D$. Минимум и максимум конечных наборов меняются не более чем на наибольшее изменение аргумента, что следует из монотонности и сдвига всех аргументов на $\pm D$. Отсюда изменения $z_c,b_c$ ограничены $D$, а $f_c$ изменяется не более чем на $MD/2$.
+## 3. Global Lipschitz continuity
 
-Положительный выход требует $z_c>0$ и $z_c>z_j$ для каждого $j\ne c$. Поэтому на каждом входе носитель выхода содержит не более одного индекса. При ничьей за первое место или неположительном максимуме выход нулевой. Даже при смене победителя в разности остаётся не более двух координат. Получаем
-$$
-\|f(x)-f(x')\|_2^2\le 2(MD/2)^2\le M^2D^2.
-$$
-Оценка относится к $f$. Для $g$ достаточно $1+M$. Важность вычитания $b_c$ видна при $p_1=1$, $T_{1c}=2$ для всех $c$ и прочих координатах ноль. Если уменьшить $p_1$ на $0<\epsilon<1$, все $z_c$ уменьшатся на $\epsilon$. Считывание только через $[z_c]_+$ дало бы множитель $\sqrt n$.
+For any $`x,x'`$ set $`D=\Vert x-x'\Vert _2`$. Each input coordinate changes by at most $`D`$. The minimum and maximum of finitely many arguments change by at most the largest individual change, by monotonicity and translation of all arguments by $`\pm D`$. Thus $`z_c,b_c`$ change by at most $`D`$ and $`f_c`$ by at most $`MD/2`$.
 
-**Дополнительная оценка для ортогональных блоков.** Точная константа этой реализации при $n\ge2$ равна $M\sqrt2/4$. Разобьём отрезок от $x$ до $x'$ в точках пересечения любых двух из конечного числа аффинных функций параметра, заданных координатами $p,T$ и нулём. Тождественно совпадающие пары пропускаем. На каждом открытом интервале порядок фиксирован, включая постоянные равенства. Выход либо нулевой, либо имеет одну фиксированную компоненту, равную $M/4$ умножить на разность двух координат или координаты и нуля. Норма линейной части не выше $M\sqrt2/4$. Непрерывность даёт ту же оценку на концах каждого интервала. Сумма длин частей равна длине отрезка. Для достижения положим $p_1=3,T_{11}=2,T_{12}=1$, остальное ноль, и изменим $(T_{11},T_{12})$ на $(\epsilon,-\epsilon)$ при $0<\epsilon<1$. Зазор увеличится на $2\epsilon$ до масштабирования при перемещении $\sqrt2\epsilon$. Для $n=1$ константа равна $M/4$ по формуле $[\min(p_1,T_{11})]_+$ с тем же масштабом, что достигается изменением $0<p_1<T_{11}$. Для Proposition 3 достаточно предыдущей оценки.
+A positive output requires $`z_c>0`$ and $`z_c>z_j`$ for every $`j\ne c`$. At most one coordinate can be positive. Ties for first place and nonpositive maxima give zero. Even if the winner changes, the difference has at most two nonzero coordinates. Therefore
 
-## 4. Реализация обычной послойной сетью
+```math
+\Vert f(x)-f(x')\Vert _2^2\le 2(MD/2)^2\le M^2D^2.
+```
 
-Пусть $d=\lceil\log_2 n\rceil$, $m=2^d$. Для любых знаков входов один скрытый слой из трёх ReLU с последующим линейным декодированием реализует любой из двух компараторов
-$$
-\min(u,v)=[u]_+-[-u]_+-[u-v]_+,\qquad
-\max(u,v)=[v]_+-[-v]_++[u-v]_+.
-$$
-Линейное декодирование подставляется в матрицу следующего слоя. Для передачи одного числа через слой достаточно $[u]_+-[-u]_+$. Смещения и пропускающие связи внутри MLP не нужны.
+This bounds $`f`$. For $`g`$ the bound $`1+M`$ suffices. To see the role of subtracting $`b_c`$, set $`p_1=1`$ and $`T_{1c}=2`$ for all $`c`$, with all other coordinates zero. Decreasing $`p_1`$ by $`0<\epsilon<1`$ decreases every $`z_c`$ by $`\epsilon`$. Reading out $`[z_c]_+`$ alone would introduce a factor $`\sqrt n`$.
 
-| Операция | Скрытые слои | Число ReLU |
+**Exact constant for orthogonal blocks.** For $`n\ge2`$ this implementation has Lipschitz constant $`M\sqrt2/4`$. Split the segment from $`x`$ to $`x'`$ at all intersections of the finitely many affine functions defined by $`p,T`$ and zero. Skip identical pairs. The order, including permanent ties, is fixed on each open interval. The output vanishes or has a single fixed coordinate equal to $`M/4`$ times the difference of two coordinates or one coordinate and zero. The linear part has norm at most $`M\sqrt2/4`$. Continuity extends the bound to endpoints. The subsegment lengths sum to the original length. For equality take $`p_1=3,T_{11}=2,T_{12}=1`$ with all other entries zero. Perturb $`(T_{11},T_{12})`$ by $`(\epsilon,-\epsilon)`$ with $`0<\epsilon<1`$. The unscaled gap increases by $`2\epsilon`$ over distance $`\sqrt2\epsilon`$. For $`n=1`$ the constant is $`M/4`$ by the scaled formula $`[\min(p_1,T_{11})]_+`$, attained by varying $`0<p_1<T_{11}`$. Proposition 3 only needs the preceding bound.
+
+## 4. A standard layered implementation
+
+Let $`d=\lceil\log_2 n\rceil`$ and $`m=2^d`$. For inputs of either sign, one hidden layer with three ReLU units followed by linear decoding implements either comparator.
+
+```math
+\begin{aligned}
+&\min(u,v)=[u]_+-[-u]_+-[u-v]_+,\\
+&\max(u,v)=[v]_+-[-v]_++[u-v]_+.
+\end{aligned}
+```
+
+Absorb the linear decoding into the next weight matrix. A signed scalar passes through a layer as $`[u]_+-[-u]_+`$. The MLP requires no biases or internal skip connections.
+
+| Operation | Hidden layers | ReLU units |
 |---|---:|---:|
-| Все минимумы | 1 | $3n^2$ |
-| $n$ деревьев максимумов для $z_c$ | $d$ | $3n(m-1)$ |
-| $n$ деревьев для $b_c$ и одновременная передача $z_c$ | $d$ | $3n(m-1)+2nd$ |
-| Положительные части разностей | 1 | $n$ |
+| All minima | 1 | $`3n^2`$ |
+| $`n`$ maximum trees for $`z_c`$ | $`d`$ | $`3n(m-1)`$ |
+| $`n`$ trees for $`b_c`$ while carrying $`z_c`$ | $`d`$ | $`3n(m-1)+2nd`$ |
+| Positive parts of differences | 1 | $`n`$ |
 
-Для каждого $b_c$ заменяем лист $c$ нулём. В обоих типах деревьев дополняем список до $m$ повторением одного из имеющихся листьев (первого в Lean, последнего в численной проверке). Дополнение нулями могло бы исказить отрицательный максимум для $z_c$. При $n=1$ оба дерева имеют глубину ноль, $b_1=0$. Последняя линейная карта масштабирует результат и вкладывает его в ответный блок.
+For each $`b_c`$ replace leaf $`c`$ by zero. Pad both kinds of tree to $`m`$ leaves by repeating an existing leaf (the first in Lean, the last in the numerical check). Zero padding could change a negative maximum for $`z_c`$. For $`n=1`$ both trees have depth zero and $`b_1=0`$. A final linear map scales the result and writes it into the answer block.
 
-Итого $2d+2$ скрытых слоя и $3n^2+6n(m-1)+2nd+n$ узлов. Так как $m<2n$ и $d\le n$, число узлов и ширина имеют порядок $O(n^2)$. После подстановки декодирования каждая скрытая строка использует не более шести коэффициентов предыдущего слоя. Повторное использование листа учитывается в каждой принимающей строке. Ненулевых весов MLP всего $O(n^2)$. Даже для плотных матриц сумма произведений соседних ширин ограничена квадратом суммы всех ширин с входом и выходом, то есть $O(n^4)$.
+The totals are $`2d+2`$ hidden layers and $`3n^2+6n(m-1)+2nd+n`$ units. Since $`m<2n`$ and $`d\le n`$, both unit count and width are $`O(n^2)`$. After decoding is folded in, each hidden row needs at most six coefficients from the preceding layer. Each receiver counts a reused leaf separately. The MLP has $`O(n^2)`$ nonzero weights. Even for dense matrices the sum of products of consecutive widths is bounded by the square of the total width including input and output, hence $`O(n^4)`$.
 
-## 5. Оптимальность порядка для одного слоя
+## 5. Optimal rate for one attention layer
 
-### 5.1. Верхняя оценка
+### 5.1. Upper bound
 
-Пусть $n\ge2$, $N=n+1$. Выберем $s\ne k$. Первая таблица постоянно равна $k$, во второй изменим только строку $k$ на $s$. При запросе $s$ правильные ответы равны соответственно $k$ и $s$. В последнем ряду причинная маска видит все $N$ токенов. Сам запрос одинаков, поэтому в каждой голове меняется только один логит и одно значение.
+Let $`n\ge2`$ and $`N=n+1`$. Choose $`s\ne k`$. The first table is constant at $`k`$. In the second change row $`k`$ alone to $`s`$. For query $`s`$ the answers are $`k`$ and $`s`$ respectively. The final causal row sees all $`N`$ tokens. With the query unchanged, at most one logit and one value change per head.
 
-Обозначим веса на двух входах через $a_i,b_i$. Для данной головы переставим входы при необходимости, чтобы первый знаменатель softmax был не меньше второго. Тогда $a_i\le b_i$ при $i\ne k$. Нормы значений не выше $R$. Для выходов головы $o,o'$ получаем
-$$
-\|o-o'\|\le R\left(a_k+b_k+\sum_{i\ne k}(b_i-a_i)\right)
+Denote the two sets of weights by $`a_i,b_i`$. Within each head order the inputs so the first softmax denominator is at least the second. Then $`a_i\le b_i`$ for $`i\ne k`$. The values have norm at most $`R`$. For head outputs $`o,o'`$ we obtain
+
+```math
+\Vert o-o'\Vert \le R\left(a_k+b_k+\sum_{i\ne k}(b_i-a_i)\right)
 =2R a_k\le\frac{2R e^{2\beta}}{N}.
-$$
-Равенство в середине следует из нормировки обоих распределений. Последний переход использует логиты в $[-\beta,\beta]$. Это вдвое улучшает оценку через общее условное среднее из первоначального аудита. Выбор порядка входов у каждой головы свой, поскольку оценивается норма разности.
+```
 
-Суммируем по $H$ активным головам. Остаток запроса сокращается, а отображение $u\mapsto u+f(u)$ имеет константу не более $1+M$. Для конечных состояний $x,y$ в исходном порядке два неравенства маржи дают
-$$
-2\gamma\le(w_k-w_s)(x-y)\le2\|x-y\|,\qquad
-\boxed{\gamma\le\frac{2HR(1+M)e^{2\beta}}{N}}.
-$$
-[OneLayer.upper](Math/AttentionHead/ReLUUpper.lean) допускает произвольное вещественное нормированное пространство, произвольную глобально $M$-липшицеву функцию $f$, единичные верхние границы норм эмбеддингов и считываний, бюджеты $\beta,R$ для активных голов. Условие $f(0)=0$ для этой оценки не требуется. При фиксированных бюджетах и ограниченном числе голов получаем $O(1/N)$. При растущем числе голов остаётся явный множитель $H$.
+The middle equality follows from normalization. The final inequality uses logits in $`[-\beta,\beta]`$. This halves the initial bound via the common conditional mean. Each head may order the inputs independently because we bound a norm of a difference.
 
-### 5.2. Супремум и точный порядок
+Sum over $`H`$ active heads. The query residual cancels, and $`u\mapsto u+f(u)`$ has Lipschitz constant at most $`1+M`$. For final states $`x,y`$ in the original order, the two margin inequalities give
 
-Здесь $H$ обозначает фиксированный верхний предел числа голов. [OneLayer.optimum](Math/AttentionHead/ReLUOptimal.lean) берёт супремум положительных равномерных марж при каждом $n\ge2$. Для меньших $n$ значение функции по соглашению нулевое, поскольку нет конкурента. Для оптимальности возвращаем условие статьи $f(0)=0$. Параметры, пространство и размерность могут меняться с длиной. Рассмотрены два класса.
+```math
+\begin{aligned}
+&2\gamma\le(w_k-w_s)(x-y)\le2\Vert x-y\Vert ,\\
+&\boxed{\gamma\le\frac{2HR(1+M)e^{2\beta}}{N}}.
+\end{aligned}
+```
 
-- При `p = false` на MLP наложены только условие в нуле и липшицева оценка.
-- При `p = true` дополнительно требуется ReLU-схема глубины не более $2\lceil\log_2 n\rceil+2$ с числом узлов не более $18n^2$.
+[OneLayer.upper](Math/AttentionHead/ReLUUpper.lean) allows any real normed space, any globally $`M`$-Lipschitz map $`f`$, unit upper bounds for embeddings and readouts, and budgets $`\beta,R`$ on active heads. It does not require $`f(0)=0`$. Fixed budgets and bounded head count give $`O(1/N)`$. For a growing number of heads the explicit factor $`H`$ remains.
 
-Для обоих классов при $H\ge3$, $M,R>0$, $e^{\beta/\sqrt3}\ge2$ теорема `bounds` даёт
-$$
+### 5.2. Supremum and sharp rate
+
+Here $`H`$ is a fixed head cap. [OneLayer.optimum](Math/AttentionHead/ReLUOptimal.lean) takes the supremum of positive uniform margins at each $`n\ge2`$. For smaller $`n`$ the function is zero by convention because there is no competitor. For optimality restore the paper’s condition $`f(0)=0`$. The parameters, space and dimension may depend on length. There are two classes.
+
+- With `p = false` the MLP needs only the zero condition and the Lipschitz bound.
+- With `p = true` it must also have a ReLU circuit of depth at most $`2\lceil\log_2 n\rceil+2`$ with at most $`18n^2`$ units.
+
+For both classes under $`H\ge3`$, $`M,R>0`$ and $`e^{\beta/\sqrt3}\ge2`$, theorem `bounds` gives
+
+```math
 \frac{MR}{4\sqrt3(N+1)}\le\gamma^*_{p,H}(n)
 \le\frac{2HR(1+M)e^{2\beta}}{N}.
-$$
-Нижняя граница достигается как гарантия одной явной трёхголовой сети. Для супремума существование максимизатора не предполагается. Так как $N+1\le2N$, нижнюю оценку можно заменить на $MR/(8\sqrt3 N)$. Теорема `optimal_order` доказывает в терминах Mathlib IsTheta, что $\gamma^*_{p,H}(n)=\Theta(1/N)$ при $n\to\infty$. Для трёх голов коэффициент сверху равен $6R(1+M)e^{2\beta}$. Показатель оптимален, вопрос о лучшей константе остаётся открытым. Утверждение об оптимальности не распространяется автоматически на одну или две головы, растущие бюджеты или несколько слоёв внимания.
+```
 
-## 6. Воспроизводимость и границы проверки
+One explicit three-head network guarantees the lower bound. No maximizer is assumed. Since $`N+1\le2N`$, one may weaken the lower bound to $`MR/(8\sqrt3 N)`$. The theorem `optimal_order` proves in Mathlib’s `IsTheta` notation that $`\gamma^*_{p,H}(n)=\Theta(1/N)`$ as $`n\to\infty`$. For three heads the upper coefficient is $`6R(1+M)e^{2\beta}`$. The exponent is sharp. The best constant remains open. This result alone does not settle one or two heads, growing budgets or multiple attention layers.
 
-Из корня проекта с собранными зависимостями выполнить
+## 6. Reproduction and scope
+
+With dependencies built, run from the project root
 
 ```sh
 lake build Math
@@ -122,25 +153,24 @@ lake env lean audits/ReLUPolynomial.lean
 python3 audits/relu_polynomial_check.py
 ```
 
-**Сквозной результат** — [AttentionHead.PolyReLU.polynomial_relu](Math/AttentionHead/ReLUMargin.lean). Для каждой положительной длины таблицы и допустимых бюджетов существует один набор параметров до выбора таблицы, запроса и конкурента. Условие `[NeZero n]` для натурального числа эквивалентно $n\ge1$. В доказательстве не требуется инъективность таблицы или уникальность максимума на произвольном входе MLP.
+**End-to-end result.** [AttentionHead.PolyReLU.polynomial_relu](Math/AttentionHead/ReLUMargin.lean) chooses one set of parameters for each positive table length and admissible budgets before the table, query or competitor is chosen. For natural numbers `[NeZero n]` is equivalent to $`n\ge1`$. Neither injectivity of the table nor a unique maximum on arbitrary MLP inputs is required.
 
-| Модуль | Что проверяет Lean |
+| Module | Lean verification |
 |---|---|
-| [ReLUReadout](Math/AttentionHead/ReLUReadout.lean) | Выбор класса на кодах, значение в нуле, глобальная липшицевость и скалярная оценка |
-| [ReLUCircuit](Math/AttentionHead/ReLUCircuit.lean) | Послойные схемы Net, передача знаковых чисел, компараторы, сбалансированные деревья, точное число узлов данной реализации и граница $18n^2$ |
-| [ReLUBlocks](Math/AttentionHead/ReLUBlocks.lean) | Семь блоков, размерность, операторы чтения и записи, единичные нормы входов |
-| [ReLUAttention](Math/AttentionHead/ReLUAttention.lean) | Три головы в causalMaskedLayerMap, бюджеты, компенсация, точное состояние после внимания |
-| [ReLUMargin](Math/AttentionHead/ReLUMargin.lean) | Проекции состояния, остаточная связь, единичный бюджет считываний, точные логиты class_score и нижняя оценка для всех конкурентов |
-| [ReLUUpper](Math/AttentionHead/ReLUUpper.lean) | Изменение одной строки, верхняя оценка для произвольного однослойного декодера |
-| [ReLUOptimal](Math/AttentionHead/ReLUOptimal.lean) | Асимптотическая верхняя оценка, супремум, двусторонние границы и IsTheta для двух классов |
+| [ReLUReadout](Math/AttentionHead/ReLUReadout.lean) | Class selection on codes, value at zero, global Lipschitz bound and scalar estimate |
+| [ReLUCircuit](Math/AttentionHead/ReLUCircuit.lean) | Layered `Net` circuits, signed transport, comparators, balanced trees, exact unit count and the $`18n^2`$ bound |
+| [ReLUBlocks](Math/AttentionHead/ReLUBlocks.lean) | Seven blocks, dimension, read and write operators, unit input norms |
+| [ReLUAttention](Math/AttentionHead/ReLUAttention.lean) | Three heads in causalMaskedLayerMap, budgets, cancellation and exact post-attention state |
+| [ReLUMargin](Math/AttentionHead/ReLUMargin.lean) | Projections, residual, unit readout budget, exact `class_score` logits and lower bound against all competitors |
+| [ReLUUpper](Math/AttentionHead/ReLUUpper.lean) | One-row edit and upper bound for any one-layer decoder |
+| [ReLUOptimal](Math/AttentionHead/ReLUOptimal.lean) | Asymptotic upper bound, supremum, two-sided bounds and `IsTheta` for both classes |
 
-В определении Net стоимость линейных преобразований в ReLU-узлах равна нулю. Последовательное соединение складывает глубины и числа узлов. Параллельное соединение разрешено только при одинаковой глубине. Это формализация послойной схемы с линейными преобразованиями без смещений. Она считает нелинейные узлы, отдельно от числа весов. Глубина относится к скрытым слоям MLP.
+`Net` charges zero ReLU units for linear maps. Serial composition adds depths and unit counts. Parallel composition requires equal depths. This models bias-free layered circuits and counts nonlinear units separately from weights. Depth counts hidden MLP layers.
 
-- [Проверка зависимостей](audits/ReLUPolynomial.lean) выводит аксиомы 22 результатов, включая итоговую теорему. Получены только стандартные propext, Classical.choice и Quot.sound.
-- [Конечная проверка](audits/relu_polynomial_check.py) покрывает 16 739 пар таблица–запрос для $1\le n\le5$ при трёх соотношениях амплитуд, всего 50 217 случаев. Ещё 1 338 проверок сравнивают послойный алгоритм с прямой формулой до множителя $M/4$ и проверяют счёт узлов. Из них 738 исчерпывают входы из $\{-1,0,1\}$ при $n=1,2$, остальные используют фиксированное зерно. Это проверки считывания после внимания.
-- Отдельными аналитическими результатами остаются точная минимальная константа липшицевости этой реализации и подсчёт коэффициентов матриц. Они не используются в Lean-доказательстве Proposition 3.
+- The [axiom check](audits/ReLUPolynomial.lean) reports the axioms of 22 results, including the final theorem. Only propext, Classical.choice and Quot.sound appeared.
+- The [finite check](audits/relu_polynomial_check.py) covers 16,739 table–query pairs for $`1\le n\le5`$ at three amplitude ratios, yielding 50,217 cases. A further 1,338 checks compare the layered algorithm with the direct formula before scaling by $`M/4`$ and verify unit counts. Of these, 738 exhaust inputs from $`\{-1,0,1\}`$ at $`n=1,2`$. The rest use a fixed seed. These tests cover the post-attention readout.
+- The sharp Lipschitz constant of this implementation and the matrix coefficient count remain analytic results. Neither is used in the Lean proof of Proposition 3.
 
+## 7. Recommendations at the time of the audit
 
-## 7. Что изменить при переносе в статью
-
-В Proposition 3 указать число скрытых слоёв и квадратичное число узлов. В разделе 5 сохранить три головы и заменить доказательство после формулы кодирования. Удалить утверждения об экспоненциальном размере этой реализации и открытости показателя для полиномиального размера. Добавить следствие об оптимальности порядка из раздела 5.2 этого аудита. Уточнить случай $n=1$. Сохранить оговорки о растущей размерности и глубине MLP, отсутствии контроля произведения спектральных норм и отличии от гладкого класса. Доказательство не покрывает MLP фиксированной глубины, фиксированную ширину или ограниченную точность весов. Статья и PDF в рамках аудита не менялись.
+Report hidden depth and quadratic unit count in Proposition 3. Keep the three heads in Section 5 and replace the argument after the encoding formula. Remove the claims of exponential size for this implementation and an open polynomial-size exponent. Add the optimality consequence from Section 5.2 above and clarify $`n=1`$. Retain the qualifications on growing dimension and MLP depth, lack of control of the product of spectral norms, and distinction from the smooth class. The proof does not cover fixed MLP depth, fixed width or bounded weight precision. The audit itself did not change the manuscript or PDF.

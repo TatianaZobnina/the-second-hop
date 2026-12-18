@@ -1,268 +1,277 @@
-# План сверки статьи и Lean-формализации
+# Comparing the manuscript with the Lean formalization
 
-> Историческая запись проекта по состоянию на 18 декабря 2026 года. Часть ранних опытов и служебных файлов осталась в локальном архиве. Актуальные результаты и команды проверки приведены в [README](README.ru.md).
+[Русский](article_lean_conformance_audit.ru.md)
 
-## Цель
+> Historical record as of 18 December 2026. Some early experiments and working files remain in the private archive. See the [README](README.md) for current results and commands.
 
-Проверить, что формулировки и результаты в статье действительно соответствуют Lean-декларациям: ни одно условие не потеряно, не добавлено незаметно, заключение и константы совпадают, а каждое заявление о завершённой формализации подкреплено конкретным theorem declaration.
+> Numbers refer to the early manuscript. Here Proposition 3 concerns the logit range and Proposition 9 covers ReLU. In the current paper the polynomial ReLU construction is Proposition 3. See the [proof index](PROOFS.md).
 
-## Обновление после первого прохода (11 декабря 2026)
+## Aim
 
-Первоначальная сверка Theorem 10 ниже отражает старое состояние проекта и более не актуальна. После неё построена smooth-MLP ветка в `Math/AttentionHead/MLPResidual.lean` и конечный PC-адаптер в `Math/AttentionHead/MLPFiniteDepth.lean`. Summary-facing margin theorem теперь формализована конечной декларацией `pcSmoothMLPDecoder_margin_bound_finite`.
+Compare hypotheses, definitions, conclusions and constants. Trace every claim of formal verification to a specific declaration.
 
-### Буквальная сверка конечного интерфейса Theorem 10
+## Update after the first pass, 11 December 2026
 
-| Пункт текста | Lean-интерфейс | Статус |
+The early assessment of Theorem 10 below has been superseded. The smooth branch in `Math/AttentionHead/MLPResidual.lean` and the finite PC adapter in `Math/AttentionHead/MLPFiniteDepth.lean` now yield `pcSmoothMLPDecoder_margin_bound_finite`.
+
+### The finite interface for Theorem 10
+
+| Manuscript | Lean | Assessment |
 |---|---|---|
-| `h_i=u_i+f_ℓ(u_i)` позиционно после attention | `CausalSmoothMLPLayer`, `causalSmoothMLPLayerMap` | совпадает |
-| `f_ℓ(0)=0` | обязательное поле `SmoothResidualMLP.map_zero` | совпадает и явно сохранено |
-| `C²`, `‖Df‖≤M`, `‖D²f‖≤M′` на шаре `tildeρ` | локальные поля `smoothAt`, `deriv_bound`, `second_deriv_action_bound`; конечное условие `hMLPradius` гарантирует, что `tildeρ` входит в шар | совпадает по содержанию; Hessian дан directional/bilinear bound |
-| Радиус `rho_ℓ=(1+M_ℓ)tildeρ_ℓ` | `FiniteCausalSmoothMLPData.hRadiusStep` | совпадает |
-| `recmlp` и `θ_L` | `smoothMLPPaperRecurrence`; finite API продолжает только после `L` пустыми слоями | коэффициенты и порядок совпадают; число голов может варьироваться по слоям (обобщение фиксированного `H`) |
-| `abar=2 exp(Δ)/N`, `μ abar≤1`, поздние группы | выводятся при PC-адаптации из `hLength`, `hDelta`, канонического позднего PC-квадрата; в результате `N=n+1` | совпадает; Lean использует конечные casts явно |
-| Margin conclusion | `pcSmoothMLPDecoder_margin_bound_finite` | ровно `γ≤8 θ_L exp(2Δ)/N²` |
-| Конечное число слоёв | `FiniteCausalSmoothMLPData`; после `L` `R=β=0`, heads пусты, `f=0`, `M=M′=0`, `ρ=ρ_L` | предпосылки только на реальные слои; хвост не добавляет ограничений |
+| $`h_i=u_i+f_\ell (u_i)`$ at each position after attention | `CausalSmoothMLPLayer`, `causalSmoothMLPLayerMap` | Matches |
+| $`f_\ell (0)=0`$ | Required field `SmoothResidualMLP.map_zero` | Explicit |
+| $`C^{2}`$, $`\Vert Df\Vert \le M`$, $`\Vert D^{2}f\Vert \le M'`$ on the ball of radius $`\widetilde{\rho }`$ | Local fields `smoothAt`, `deriv_bound`, `second_deriv_action_bound`. The condition `hMLPradius` ensures coverage of $`\widetilde{\rho }`$. | The second derivative is bounded on pairs of directions. |
+| Radius $`\rho _\ell =(1+M_\ell )\widetilde{\rho }_\ell`$ | `FiniteCausalSmoothMLPData.hRadiusStep` | Matches |
+| `recmlp` and $`\theta _L`$ | `smoothMLPPaperRecurrence` uses empty layers beyond $`L`$. | Same order and coefficients. Head counts may vary instead of being fixed at $`H`$. |
+| $`\bar a=2 \exp (\Delta )/N`$, $`\mu \bar a\le 1`$ and late groups | From `hLength`, `hDelta` and the canonical late square with $`N=n+1`$ | Matches with explicit casts |
+| Margin | `pcSmoothMLPDecoder_margin_bound_finite` | Exactly $`\gamma \le 8 \theta _L \exp (2\Delta )/N^{2}`$ |
+| Finite depth | `FiniteCausalSmoothMLPData`. Beyond $`L`$ use $`R=\beta =0`$, no heads, $`f=0`$, $`M=M'=0`$, $`\rho =\rho _L`$. | Only real layers require hypotheses. |
 
-Техническое условие `0<L` используется конечным PC-margin адаптером; евклидово пространство статьи удовлетворяет Lean `CompleteSpace` автоматически. SiLU/SwiGLU derivative constants теперь kernel-проверены; GELU constants пока нет. Расширенная `formal_model.tex` finite mixed-difference оценка покрыта `causalSmoothMLPNetworkFourPoint_envelopes_finite` (Q-компонента плюс общий pointwise mixed-difference lemma). Конкретная конечная SwiGLU-оценка дополнительно имеет layerwise-вариант без общего `M`.
+The adapter requires $`0<L`$. Euclidean spaces satisfy `CompleteSpace`. Lean checks the SiLU and SwiGLU derivative constants. The GELU constants remain separate. The extended mixed-difference estimate in `formal_model.tex` follows from `causalSmoothMLPNetworkFourPoint_envelopes_finite` and the pointwise lemma for the third coordinate. The layerwise SwiGLU version avoids a common $`M`$.
 
-## Источники и границы
+## Sources and scope
 
-- **Основной источник утверждений:** `summary_en.tex` (английская версия статьи в корне проекта). При расхождении приоритет у текста, который предназначен для публикации.
-- **Дополнительный источник:** `formal_model/formal_model.tex`. Он содержит развёрнутую модель и доказательные детали; использовать его для выяснения смысла обозначений, но не считать заменой сверки с `summary_en.tex`.
-- **Формализация:** публичные определения и теоремы в `Math/AttentionHead/*.lean` и `Math/FourPoint.lean`; учитывать все импортируемые helper-леммы, от которых зависит итог.
-- **Сборка Lean** подтверждает проверку записанных proof term’ов. Она сама по себе не подтверждает, что текст статьи полностью перенесён или что математические определения моделируют нужную архитектуру.
+- Use the publication draft `summary_en.tex` as the primary statement.
+- Consult `formal_model/formal_model.tex` for details and compare directly with `summary_en.tex`.
+- Trace declarations and imported helpers in `Math/AttentionHead/*.lean` and `Math/FourPoint.lean`.
+- A successful build checks proof terms. Coverage and fidelity to the intended architecture need a separate comparison.
 
-## Метод сверки для каждого утверждения
+## Method
 
-1. Зафиксировать точное место в статье: номер/label, формулировку, определения и уравнения-предпосылки.
-2. Найти точную Lean-декларацию и доказательную цепочку, не полагаясь на комментарии в исходнике.
-3. Сравнить по пунктам: объекты и архитектура; кванторы; размерности и индексация; все предпосылки; заключение; числовые коэффициенты и масштаб по `N`; вспомогательные определения.
-4. Классифицировать результат:
-   - **Совпадает** — та же математическая формулировка;
-   - **Обобщение** — Lean допускает больше случаев без новых ограничений на случаи статьи;
-   - **Усиленная предпосылка** — Lean доказывает результат при более узких условиях;
-   - **Ослабленное заключение / расхождение** — статья утверждает больше;
-   - **Не формализовано** — соответствующей проверенной декларации нет;
-   - **Нужна математическая проверка** — формулировки выглядят сопоставимыми, но соответствие зависит от нетривиального перевода определений.
-5. Для каждого расхождения записать практическое следствие и возможное исправление. Не помечать пункт «завершён» только по успешной сборке.
+1. Locate the statement, definitions and prerequisite equations.
+2. Identify the declaration and proof chain.
+3. Compare quantifiers, dimensions, norms, indices, length $`N`$, hypotheses, conclusion and constants.
+4. Classify each claim.
+   - **Match** for equivalent statements.
+   - **Generalization** for wider Lean coverage.
+   - **Stronger assumption** for a narrower domain.
+   - **Weaker conclusion or discrepancy** for a changed result.
+   - **Unformalized** for a missing declaration.
+   - **Needs review** for unresolved mathematical equivalence.
+5. Record the impact and resolution of every discrepancy.
 
-## Очерёдность аудита
+## Order of review
 
-1. **Главный результат:** Theorem 7 (`summary_en.tex`, `thm:2hop`) и его зависимость от Lemma 7.2.
-2. **Lemma 7.2:** обновление смешанной разности и три рекуррентные оценки `p`, `p'`, `theta`; сравнить также с локальными bounds одного слоя, которые её обеспечивают.
-3. **Четырёхточечный шаг:** дизайн четырёх входов, отмена margin, тождество mixed difference и коэффициент `1/2`.
-4. **Одноголовая аналитика:** определения attention, D1–D6, затем оценки G/H и условия гладкости.
-5. **Theorem 10:** MLP с ограниченной кривизной и `recmlp`; абстрактная ветка и SwiGLU constants теперь Lean-проверены. GELU constants остаются необязательным пробелом.
-6. **Остальные утверждения summary:** Prop. 3, Prop. 9 (аналитическое доказательство в тексте, не Lean), instance-bound corollary, известная one-retrieval оценка и численные результаты. Для каждого отделять Lean-теоремы от аналитического доказательства, sketch, эксперимента или цитаты.
-7. **Финальная ведомость:** каждому утверждению дать статус, Lean-ссылку/имя, расхождения и необходимое действие; после исправлений повторить сборку всех целевых модулей.
+1. Theorem 7 in `summary_en.tex`, label `thm:2hop`.
+2. Lemma 7.2 and coordinates $`p`$, $`p'`$, $`\theta`$.
+3. The four PC inputs and cancellation factor `1/2`.
+4. One-head derivatives and gradient and Hessian bounds.
+5. Theorem 10 and `recmlp`.
+6. Other propositions, corollaries and experiments.
+7. Final list of claims and evidence.
 
-## Реестр утверждений и текущий статус
+## Register at the time of review
 
-| Элемент статьи | Место | Lean-кандидат | Статус сверки | Замечания / следующий шаг |
+| Item | Source | Evidence | Status | Notes |
 |---|---|---|---|---|
-| Theorem 7, decoder attention-only | `summary_en.tex`, `thm:2hop`, строки 68–74 | `pcDecoder_margin_bound_finite`, `pcDecoder_theorem7_chain` | Сверено; Lean chain завершена | Конечный адаптер закрывает гипотезы только на первых `L` слоях; разбор decoder-цепочки ниже. |
-| Lemma 7.2, propagation | `summary_en.tex`, `lem:propag`, строки 113–122 | `causalNetwork_fourPoint_propagation`, `layerRecurrenceSequence`, `causalMaskedLayer_fourPoint_envelope_step` | Сверено по коэффициентам и индексации | PC-chain выводит совпадение за группами и конечные предпосылки; общий propagation API остаётся сформулированным для натуральной глубины. |
-| Четыре входа и cancellation margin | `summary_en.tex`, строки 94–111 | `pcBase`, `pcSwitchS/T/ST`, `pcDecoder_margin_le_half_min_of_size` | Сверено | Ответы `c₁,c₃,c₃,c₁`; четырёхточечное cancellation даёт точный коэффициент `1/2`. |
-| D1–D6, G/H | `summary_en.tex`, строки 130–145 и далее | `Query.lean`, `Key.lean`, `GradientHessian.lean`, `HessianBounds.lean` | Сверка формул завершена; проверено применение в одном слое | Совпадают формулы/константы; D5 в Lean сильнее. Статистика конечных разностей остаётся эмпирическим, не Lean-результатом. |
-| Theorem 10 (smooth MLP) | `summary_en.tex`, `thm:smooth`, строки 76–78 | `pcSmoothMLPDecoder_margin_bound_finite`; `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` | Абстрактная ветка и SwiGLU-специализация Lean-проверены | Условная конечная оценка сохраняет `8 θ_L exp(2Δ)/N²`; GELU-specific constants ещё не формализованы. Внешняя проверка после публикации. |
-| Prop. 3 (logit-range-only construction) | `summary_en.tex`, `prop:Ffree`; `formal_model.tex`, `prop:F-free` | Lean declaration не найден | Аналитическая конструкция есть в тексте; не Lean | Усиление query в `Fclass` не оплачивается. Сравнение с одним retrieval корректно заявлять в широком режиме `Δ≥ln 2`; при малых `Δ` остаётся открытый разрыв верхней и нижней оценок. Требуется внешняя проверка после публикации. |
-| Prop. 9 (Lipschitz MLP counterexample) | `summary_en.tex`, `prop:lip`, строки 80–88 | Lean declaration не найден | Доказательство дописано в тексте; не Lean-проверено | Исправлена явная маржа на `MR/(4√3(N+1))`; построение конечной ReLU-сети и `Lip≤M` обоснованы. Независимый review — после публикации. |
-| Instance-bound corollary | `formal_model.tex`, §7.5; краткая формулировка в `summary_en.tex` | Lean declaration не найден | Направленные аналитические оценки (D1)–(D6) выведены; не Lean | Введены нормы операторов, ограниченные span фактических четырёхточечных направлений; cross-logit softmax envelope суммирует только видимые decoder keys. GELU использует локальные derivative caps из endpoint-интервалов на convex hull. Таблица пересчитана на 16 воспроизводимых дизайнах; restricted norms вычислены спектрально на SVD rank-revealed bases. Это float64 с численным rank decision, не interval-сертификация. |
-| One-retrieval result | `summary_en.tex`, строки 61–63 | Lean declaration не найден | Внешний результат/цитаты, не Lean | Summary ссылается на прежние работы и конструкцию; не считать частью kernel-checked результата этого проекта. |
-| Numerical/finite-difference claims | `summary_en.tex`, строки 142–144, 178–188 | Источники и скрипты находятся в `experiments/e5_mlp/`; directional result находится в `certify_directional_results.jsonl` | Не Lean; directional table воспроизводима в float64, но не interval-сертифицирована | 16 детерминированных четырёхточечных дизайнов на строку. Restricted operator norms вычисляются спектрально на SVD-базисе; GELU использует локальные derivative caps по интервалам convex hull. |
+| Theorem 7 | `summary_en.tex`, `thm:2hop` | `pcDecoder_margin_bound_finite`, `pcDecoder_theorem7_chain` | Verified | Only the first $`L`$ layers matter. |
+| Lemma 7.2 | `summary_en.tex`, `lem:propag` | `causalNetwork_fourPoint_propagation`, `layerRecurrenceSequence`, `causalMaskedLayer_fourPoint_envelope_step` | Verified | See indexing below. |
+| PC square | `summary_en.tex` | `pcBase`, `pcSwitchS/T/ST`, `pcDecoder_margin_le_half_min_of_size` | Verified | Answers $`c_1,c_3,c_3,c_1`$ give factor `1/2`. |
+| D1–D6 | `summary_en.tex` | `Query.lean`, `Key.lean`, `GradientHessian.lean`, `HessianBounds.lean` | Verified | See the block comparison. |
+| Theorem 10 | `summary_en.tex`, `thm:smooth` | `pcSmoothMLPDecoder_margin_bound_finite`, `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` | Verified | Margin factor $`8 \theta _L \exp (2\Delta )/N^{2}`$. |
+| Proposition 3 | `summary_en.tex`, `prop:Ffree` and `formal_model.tex`, `prop:F-free` | Analytic | Outside Lean at review | Query amplification is free in `Fclass`. The one-retrieval comparison needs $`\Delta \ge \ln 2`$. A gap remains for small $`\Delta`$. |
+| Proposition 9 | `summary_en.tex`, `prop:lip` | Analytic | Outside Lean at review | Corrected margin $`MR/(4\sqrt 3(N+1))`$ and $`\mathrm{Lip}\le M`$ for a finite ReLU network. |
+| Instance bounds | `formal_model.tex` §7.5 and `summary_en.tex` | Restricted norms | Analytic | Directional D1–D6. |
+| One retrieval | `summary_en.tex` lines 61–63 | Earlier work | Background | Separate citation required. |
+| Experiments | `summary_en.tex` lines 142–144 and 178–188 | `experiments/e5_mlp/`, `certify_directional_results.jsonl` | Float64 | 16 designs per row, SVD bases and local GELU bounds on convex hulls. No interval certification. |
 
-## Первый проход: предварительные наблюдения
+## First pass
 
-- В статье Theorem 7 — decoder result для `Pzero`; Lean также содержит дополнительную encoder-цепочку, не приписываемую summary без отдельной оговорки.
-- Конечная глубина decoder и smooth-MLP/SwiGLU закрыта adapters: после `L` слоёв добавляется пустой хвост, новых пользовательских условий на него нет.
-- `Delta` в Lean — общая верхняя граница послойных показателей; при конечном числе слоёв она специализируется в `Delta_max` статьи.
-- Формулы, PC four-corner construction и margin cancellation сверены. Prop. 3 имеет аналитическую конструкцию (wide-regime wording уточнён), Prop. 9 доказана в тексте; instance-bound recurrence и экспериментальная воспроизводимость остаются открытыми.
+- Identify the architecture `Pzero`.
+- Restrict hypotheses to the actual $`L`$ layers.
+- Compare the cap $`\Delta`$ with $`\Delta _{\mathrm{max}}`$.
+- Check the PC square, coefficients and margin.
 
-## Сверка 1: Theorem 7 и Lemma 7.2 (первый проход)
+## 1. Theorem 7 and Lemma 7.2
 
-### Theorem 7 — результат
+### Theorem 7
 
-Текст статьи утверждает для decoder из `Pzero` глубины `L`, с фиксированными `H` головами в слое, при `n ≥ 5` и `N ≥ 4 exp(Delta_max)`:
+For `Pzero` of depth $`L`$ with $`H`$ heads per layer, $`n \ge 5`$ and $`N \ge 4 \exp (\Delta _{\mathrm{max}})`$, the claim is
 
-`gamma ≤ 8 theta_L exp(2 Delta_max) / N²`.
+```math
+\gamma \le 8 \theta _L \exp (2 \Delta _{\mathrm{max}}) / N^{2}.
+```
 
-Lean-цепочка состоит из:
+The proof has four entry points.
 
-- `pcDecoder_margin_bound` — напрямую доказывает итоговую оценку для PC-модели;
-- `pcDecoder_margin_le_half_min_of_size` — превращает равномерную margin-корректность в нижнюю оценку на конечный минимум смешанных разностей;
-- `pcDecoder_half_min_upper_bound_of_size` — сверху оценивает этот минимум;
-- `pcDecoder_theorem7_chain` — объединяет последние два шага в цепочку через минимум.
+- `pcDecoder_margin_bound` proves the PC margin bound directly.
+- `pcDecoder_margin_le_half_min_of_size` bounds the margin by half the minimum mixed difference.
+- `pcDecoder_half_min_upper_bound_of_size` bounds that quantity from above.
+- `pcDecoder_theorem7_chain` combines the two inequalities.
 
-Сверка формулы: `n ≥ 5` совпадает; Lean обозначает входную длину через `n+1`, то есть это `N`; `hLength : 4 exp Delta ≤ n+1` соответствует условию статьи с `Delta_max`; коэффициент `8`, экспонента `exp(2 Delta)` и знаменатель `N²` совпадают. В `layerRecurrenceSequence` третья компонента — `theta`; передаваемые функции равны `H_ell`, `K_ell = 4 R_ell beta_ell rho_ell (1+2 beta_ell rho_ell²)`, `K'_ell = 2 R_ell (1+2 beta_ell rho_ell²)` и `O_ell=2 rho_ell`. Порядок индексов совпадает: параметры с индексом `ell` описывают переход состояния после `ell` слоёв к состоянию после `ell+1` слоёв.
+The threshold $`n \ge 5`$ agrees. Lean uses $`n+1`$ for $`N`$ and `hLength : 4 exp Delta ≤ n+1` for the condition involving $`\Delta _{\mathrm{max}}`$. The constant 8, exponential $`\exp (2 \Delta )`$ and denominator $`N^{2}`$ agree. The third component of `layerRecurrenceSequence` is $`\theta`$. Parameters $`H_\ell`$, $`K_\ell = 4 R_\ell \beta _\ell \rho _\ell (1+2 \beta _\ell \rho _\ell ^{2})`$, $`K'_\ell = 2 R_\ell (1+2 \beta _\ell \rho _\ell ^{2})`$ and $`O_\ell =2 \rho _\ell`$ at index $`\ell`$ advance the state from depth $`\ell`$ to $`\ell +1`$.
 
-### Theorem 7 — предпосылки и адаптации
+### Assumptions and adaptations
 
-1. **`Pzero` / архитектура.** Lean-модель — causal masked residual-attention: residual плюс сумма softmax-взвешенных value-обновлений, без MLP и LayerNorm. Маска — префикс `j ≤ i`. Это совпадает с архитектурным описанием статьи.
-2. **Задача.** `PCMarginCorrect` квантифицирует по всем таблицам `pi`, начальным позициям `s` и неверным ответам `c`, и требует положительный `gamma`. Это соответствует равномерной margin-корректности `PC_n`. Lean реализует токены-пары и отдельный start-токен с произвольным unit-bounded embedding, как в статье.
-3. **Весовые и радиусные границы.** `hB`, `hV`, `hEmbed`, `hρ₀` соответствуют границам `beta`, `R`, unit embeddings и `rho_0=1` (Lean допускает `rho_0 ≥ 1`). `hRadiusStep` — равенство `rho_(ell+1)=(1+H_ell R_ell)rho_ell`; для фиксированного `H` это уравнение статьи.
-4. **Изменение интерфейса по головам.** Lean допускает различное число голов в каждом слое, статья задаёт одно `H`. Это обобщение по классу сетей; для буквального экземпляра статьи нужно специализировать `card(heads ell)=H` на релевантных слоях.
-5. **Конечная глубина decoder — закрыта адаптером.** `pcDecoder_margin_bound_finite` принимает реальные слои и bounds только до `L`; пустой хвост строится внутри доказательства. Для smooth-MLP/SwiGLU конечные адаптеры описаны в «Сверке 4» и «Сверке 6». Для encoder-цепочки конечный адаптер пока отсутствует.
-6. **Пространство состояний.** Итоговая декларация требует `CompleteSpace E`. В статье пространство состояний — конечномерное евклидово `ℝ^d`, значит полнота автоматически выполнена. Это не дополнительное ограничение для модели статьи; оно требуется общей формулировкой Lean-интегральных доказательств.
-7. **Скалярный readout.** Lean задаёт `E →L[ℝ] ℝ` с операторной нормой ≤1. Для евклидова пространства статьи берётся `innerSL ℝ w_c`; его операторная норма равна `‖w_c‖`. Это реализация указанного в статье скалярного произведения, а не дополнительное условие.
+- `Pzero` uses residual sums of attention heads without an MLP or layer normalization and the causal mask $`j \le i`$.
+- `PCMarginCorrect` quantifies over tables $`\pi`$, queries $`s`$ and competing labels $`c`$ with positive margin $`\gamma`$ for `PC_n`. The pair tokens and separate query token have embeddings of norm at most one.
+- `hB`, `hV`, `hEmbed` and `hρ₀` encode the norm and initial bounds. The parameters $`\beta`$ and $`R`$ are upper bounds. The paper uses $`\rho _0=1`$ and Lean allows $`\rho _0 \ge 1`$. The step `hRadiusStep` gives $`\rho _{\ell +1}=(1+H_\ell R_\ell )\rho _\ell`$ with the appropriate head count $`H`$.
+- For a fixed $`H`$ specialize to $`\mathrm{card}(\mathrm{heads} \ell )=H`$.
+- `pcDecoder_margin_bound_finite` requires data only for the first $`L`$ layers.
+- `CompleteSpace E` is automatic for $`\mathbb R^d`$.
+- Represent each readout of type `E →L[ℝ] ℝ` by `innerSL ℝ w_c` with operator norm bounded by $`\Vert w_c\Vert`$.
 
-**Статус Theorem 7:** численная оценка, конечный decoder-интерфейс и пространство/readout сверены. Евклидово пространство статьи полно, а линейный readout реализуется как `innerSL`; конечная сеть продолжается каноническим пустым хвостом через `pcDecoder_margin_bound_finite`. Эти пункты не добавляют ограничений к модели статьи. Encoder-цепочка доказана отдельно, но аналогичный finite-depth adapter для неё пока не добавлен.
+Thus `innerSL` provides the paper instance of `pcDecoder_margin_bound_finite`.
 
-### Lemma 7.2 — рекуррентность и conclusion
+### Lemma 7.2
 
-В статье `mu=max(|S|,|T|)`, `S,T` дизъюнктны и не содержат answer position; группы лежат во второй половине; `abar=2 exp(Delta_max)/N`; `mu*abar≤1`. Заключение: mixed difference в answer position не больше `theta_L mu² abar²`.
+For $`\mu =\max(|S|,|T|)`$ with edit groups $`S,T`$, the paper takes $`\bar a=2 \exp (\Delta _{\mathrm{max}})/N`$ and assumes $`\mu \bar a\le 1`$. The answer bound is $`\theta _L \mu ^{2} \bar a^{2}`$.
 
-Lean-лемма `causalNetwork_fourPoint_propagation` доказывает для каждого числа слоёв `n` три оценки на внутренние скаляры `P`, `Q'`, `Q` с масштабами соответственно `mu*abar`, `mu*abar`, `(mu*abar)²`. Затем `causalNetwork_answer_mixedDiff_bound` переводит `Q` в норму mixed difference при позиции вне `S∪T`. В PC-применении `twoHop_attention_only_margin_bound` берёт `mu=2`, `abar=2 exp(Delta)/N`; условие длины даёт `2*abar≤1`, а послойная оценка `2 beta_n rho_n²≤Delta` даёт требуемую границу `hAlpha` для masked softmax.
+In `causalNetwork_fourPoint_propagation` at depth $`n`$, the coordinates $`P`$, $`Q'`$ and $`Q`$ scale by $`\mu \bar a`$, $`\mu \bar a`$ and $`(\mu \bar a)^{2}`$. The lemma `causalNetwork_answer_mixedDiff_bound` applies $`Q`$ outside $`S\cup T`$. The theorem `twoHop_attention_only_margin_bound` uses $`\mu =2`$, $`\bar a=2 \exp (\Delta )/N`$, $`2 \bar a\le 1`$ and $`2 \beta _n \rho _n^{2}\le \Delta`$ to establish `hAlpha`.
 
-Рекуррентности совпадают после нормировки Lean-envelope на `a=mu*abar`:
+Write $`a=\mu \bar a`$.
 
-- Lean `P_n ≤ p_n*a`, где `p_(n+1)=(1+H_n K'_n)p_n+H_n K'_n O_n`;
-- Lean `Q'_n ≤ p'_n*a`, где `p'_(n+1)=(1+2H_n K'_n)p'_n+H_n K'_n theta_n+13 H_n K_n O_n(p_n+O_n)`;
-- Lean `Q_n ≤ theta_n*a²`, где `theta_(n+1)=(1+H_n K'_n)theta_n+H_n K'_n p'_n+10 H_n K_n(p_n+O_n)²`.
+- $`P_n \le p_n a`$ with $`p_{n+1}=(1+H_n K'_n)p_n+H_n K'_n O_n`$.
+- $`Q'_n \le p'_n a`$ with $`p'_{n+1}=(1+2H_n K'_n)p'_n+H_n K'_n \theta _n+13 H_n K_n O_n(p_n+O_n)`$.
+- $`Q_n \le \theta _n a^{2}`$ with $`\theta _{n+1}=(1+H_n K'_n)\theta _n+H_n K'_n p'_n+10 H_n K_n(p_n+O_n)^{2}`$.
 
-Это ровно уравнение (rec) статьи с `n=ell−1` (переход к слою `ell` использует параметры `ell`, а предыдущие envelopes имеют индекс `ell−1`). Локальный `causalMaskedLayer_fourPoint_envelope_step` содержит коэффициенты `10` и `13`; `layerRecurrenceSequence` реализует именно опубликованную нормированную рекуррентность.
+With $`n=\ell -1`$, transition $`\ell`$ uses the parameters of layer $`\ell`$ and the incoming radius at $`\ell -1`$. The lemma `causalMaskedLayer_fourPoint_envelope_step` supplies the constants 10 and 13 used by `layerRecurrenceSequence`.
 
-Небольшое отличие формулировки: статья ставит `mu=max` размеров групп, Lean принимает произвольную натуральную верхнюю границу обеих мощностей. Это обобщение и специализируется на максимуме. Статья задаёт `min(S∪T)≥N/2`; Lean пишет отдельно для каждого `k∈S` и `k∈T` условие `(k.val+1)≥N/2`, то есть ту же границу при 1-based нумерации. Причинность и неизменность четырех углов вне групп также присутствуют в Lean как отдельные предпосылки.
+A common size bound suffices for $`\mu=\max(\lvert S\rvert,\lvert T\rvert)`$. The condition $`\min(S\cup T)\ge N/2`$ means every $`k\in S`$ and $`k\in T`$ satisfies $`(k.val+1)\ge N/2`$ in one-based numbering.
 
-**Сверка предпосылок Lemma 7.2:** общий propagation theorem требует `CompleteSpace E` и формулируется для семейства слоёв по `Nat`; finite PC adapters специализируют его на конечномерный евклидов случай и добавляют канонический пустой хвост. Согласие углов за пределами групп — поле общего four-point интерфейса; в PC-chain оно выводится из конкретной замены токенов `X^S`, `X^T`, `X^(S∪T)`. Это соответствие записано в decoder- и smooth-MLP аудитах; новый отдельный proof gap здесь не отмечен.
+The proof uses `CompleteSpace E`, indices in `Nat` and the edited inputs $`X^S`$, $`X^T`$ and $`X^{S\cup T}`$.
 
-### Четыре входа и cancellation margin
+### Four inputs and cancellation
 
-Таблица статьи задаёт базу `s↦t₁`, `t₁↦c₁`, `t₂↦c₃`; переключение `S={s}` меняет `pi(s)` на `t₂`, переключение `T={t₁,t₂}` переставляет цели `c₁,c₃`. При `c₁≠c₃` четыре ответа идут в порядке `c₁,c₃,c₃,c₁`. В Lean это буквально закодировано `pcBase`, `pcSwitchS`, `pcSwitchT`, `pcSwitchST`; `pcAnswer_fourCorners` проверяет ответы, а `pcInputSquare_full_locality` — локальность изменений в токенах. В theorem7 proof выбираются `pi=id`, `c₁=t₁`, `c₃=t₂`; позиции `s,t₁,t₂` различны и лежат в поздней половине, поэтому это частный допустимый квадрат статьи.
+The base has $`s\mapsto t_1`$, $`t_1\mapsto c_1`$ and $`t_2\mapsto c_3`$. Switching $`S=\{s\}`$ changes $`\pi (s)`$ to $`t_2`$. Switching $`T=\{t_1,t_2\}`$ swaps $`c_1,c_3`$. Under $`c_1\ne c_3`$ the answers are $`c_1,c_3,c_3,c_1`$. The definitions `pcBase`, `pcSwitchS`, `pcSwitchT`, `pcSwitchST` and the lemmas `pcAnswer_fourCorners` and `pcInputSquare_full_locality` verify the answers and token locality. The proof takes $`\pi =\mathrm{id}`$, $`c_1=t_1`$ and $`c_3=t_2`$ with distinct late positions $`s,t_1,t_2`$.
 
-Для произвольного допустимого квадрата `pcMargin_le_half_mixedDiff` строит `w=readout(c₁)-readout(c₃)`, получает `||w||≤2`, затем использует `fourPoint_margin_le_half_mixedNorm`. В нём четыре знаковых margin дают `4 gamma ≤ w(mixedDiff)`, а операторная норма даёт `w(mixedDiff)≤2||mixedDiff||`; отсюда ровно `gamma≤(1/2)||mixedDiff||`. Это соответствует складыванию четырёх margin-неравенств в статье; коэффициент `1/2` не потерян и не ослаблен.
+For any admissible square `pcMargin_le_half_mixedDiff` forms $`w=\mathrm{readout}(c_1)-\mathrm{readout}(c_3)`$ with $`\Vert w\Vert \le 2`$ and applies `fourPoint_margin_le_half_mixedNorm`. The signed inequalities give $`4 \gamma \le w(\mathrm{mixedDiff})`$. The operator bound gives $`w(\mathrm{mixedDiff})\le 2\Vert \mathrm{mixedDiff}\Vert`$, hence $`\gamma \le (1/2)\Vert \mathrm{mixedDiff}\Vert`$ with factor `1/2`.
 
-Различие уровня абстракции: статья записывает `D_S D_T h` через замену токенов в PC-входе, Lean отдельно определяет `FourPoint.mixedDiff` для четырёх произвольных состояний и связывает его с PC-входами через `pcFourCornerMixedDiff`. По знакам порядок в обеих записях одинаков: `00 − 10 − 01 + 11`.
+Token edits $`D_S D_T h`$ are represented by `FourPoint.mixedDiff` via `pcFourCornerMixedDiff` with signs $`00 - 10 - 01 + 11`$.
 
-**Статус этого шага:** содержательное соответствие формуле четырехточечной отмены подтверждено просмотренными definitions и доказательствами. Ограничения на distinct позиции/ответы совпадают. Осталось при дальнейшей проверке убедиться, что текстовое обозначение `D_S D_T` в статье везде использует тот же порядок углов (в указанном доказательстве использует).
+The distinctness requirements and cancellation match. The initial review also called for consistent signs wherever $`D_S D_T`$ occurs.
 
-## Сверка 2: производные D1–D6 и сборка G/H (первый проход)
+## 2. D1–D6 and their assembly
 
-Источник — `summary_en.tex`, Step 1, строки 130–142. Общая модель одного head в Lean: `BilinearLogit := E →L[ℝ] E →L[ℝ] ℝ`, то есть непрерывная билинейная форма `qᵀBx`; `V : E →L[ℝ] E`; `output` — конечная сумма softmax-весов, умноженных на `V x_k`. Causal-версия фиксирует видимое множество query-позиции, поэтому при дифференцировании невидимые координаты не появляются. Это непосредственно соответствует отдельному учёту query `q` и key/value-таблицы `x`, как требует статья.
+In `summary_en.tex`, Step 1, lines 130–142, the logit `BilinearLogit := E →L[ℝ] E →L[ℝ] ℝ` acts as $`q^\top Bx`$. With `V : E →L[ℝ] E`, `output` sums weighted $`V x_k`$ over the visible prefix. Differentiation first separates query $`q`$ from the table $`x`$.
 
 ### D1–D6
 
-| Блок | Lean declaration / соответствие | Сверка предпосылок и констант |
+| Block | Lean | Comparison |
 |---|---|---|
-| D1 | `output_query_deriv_centered`, `output_query_deriv`; оценка `output_query_deriv_norm_le` (`Query.lean`) | Производная — центрированная ковариационная сумма `Σ α_k g_k (Vx_k−o)`, алгебраически равная `Σ α_k(u_k−o)g_k`, как в статье. Оценка `2Rβρ²` совпадает. Lean не требует `||q||≤ρ` для этого блока, что ослабляет предпосылку. |
-| D2 | `output_key_deriv`; `output_key_deriv_norm_le` (`Key.lean`) | Формула `α_k(Vw + (qᵀBw)(Vx_k−o))` совпадает с `α_k(Vw+(u_k−o)λ(w))`. Для `||w||≤1`, `||q||,||x_m||≤ρ` оценка `R(1+2βρ²)α_k=Rc α_k` совпадает. |
-| D3 | `output_query_mixed_deriv_centered`; `output_query_mixed_deriv_norm_le` (`Query.lean`) | Центрированная формула совпадает с суммой `α_k(u_k−o)(g_k−ḡ)(g'_k−ḡ')`. Lean доказывает `8Rβ²ρ³`; в формуле для полного Hessian этот коэффициент доминируется `K=4Rβρ(1+2βρ²)` при неотрицательных `β,ρ`. |
-| D4 | `output_query_key_mixed_deriv` и `output_query_key_mixed_deriv_norm_le` (`Key.lean`) | Формула содержит все три слагаемых статьи, включая терм `α_k(u_k−o)(vᵀBw)`. При единичных направлениях оценка `4Rβρ(1+2βρ²)α_k=Kα_k` совпадает. Статья помечает D4 как `checkme`; Lean доказывает заявленную оценку из границ операторных норм. Это устраняет формальный пробел, но само по себе не подтверждает приведённую в статье статистику finite-difference экспериментов. |
-| D5 | `output_key_second_deriv`; `output_key_second_deriv_norm_le` (`Key.lean`) | Диагональная формула совпадает. Lean получает более сильную норму `2Rβρ(1+βρ²)α_k`, чем заявленная `Kα_k/2=2Rβρ(1+2βρ²)α_k`; опубликованная оценка следует из неё при `βρ²≥0`. |
-| D6 | `output_key_cross_second_deriv`; `output_key_cross_second_deriv_norm_le` (`Key.lean`) | Для `k≠m` совпадает формула с коэффициентом `−α_kα_m` и тремя слагаемыми в скобках. Норма равна заявленной `Kα_kα_m/2`. |
+| D1 | `output_query_deriv_centered`, `output_query_deriv`, `output_query_deriv_norm_le` in `Query.lean` | The centered sum $`\sum \alpha _k g_k (Vx_k-o)`$ equals $`\sum \alpha _k(u_k-o)g_k`$ and gives $`2R\beta \rho ^{2}`$ without $`\Vert q\Vert \le \rho`$. |
+| D2 | `output_key_deriv`, `output_key_deriv_norm_le` in `Key.lean` | $`\alpha _k(Vw + (q^\top Bw)(Vx_k-o))`$ equals $`\alpha _k(Vw+(u_k-o)\lambda (w))`$. Under $`\Vert w\Vert \le 1`$ and $`\Vert q\Vert ,\Vert x_m\Vert \le \rho`$ the bound is $`R(1+2\beta \rho ^{2})\alpha _k=Rc \alpha _k`$. |
+| D3 | `output_query_mixed_deriv_centered`, `output_query_mixed_deriv_norm_le` in `Query.lean` | Summing $`\alpha _k(u_k-o)(g_k-\bar g)(g'_k-\bar g')`$ gives the centered formula. The bound $`8R\beta ^{2}\rho ^{3}`$ is dominated by $`K=4R\beta \rho (1+2\beta \rho ^{2})`$ for nonnegative $`\beta ,\rho`$. |
+| D4 | `output_query_key_mixed_deriv` and `output_query_key_mixed_deriv_norm_le` in `Key.lean` | All three terms occur, including $`\alpha _k(u_k-o)(v^\top Bw)`$. Unit directions give $`4R\beta \rho (1+2\beta \rho ^{2})\alpha _k=K\alpha _k`$. This resolves the `checkme` note analytically. |
+| D5 | `output_key_second_deriv`, `output_key_second_deriv_norm_le` in `Key.lean` | The diagonal estimate $`2R\beta \rho (1+\beta \rho ^{2})\alpha _k`$ implies $`K\alpha _k/2=2R\beta \rho (1+2\beta \rho ^{2})\alpha _k`$ since $`\beta \rho ^{2}\ge 0`$. |
+| D6 | `output_key_cross_second_deriv`, `output_key_cross_second_deriv_norm_le` in `Key.lean` | For $`k\ne m`$ the three terms carry coefficient $`-\alpha _k\alpha _m`$. Their norm is at most $`K\alpha _k\alpha _m/2`$. |
 
-В этих оценках Lean обычно допускает произвольные направления и умножает правую часть на их нормы; формулировки статьи фиксируют единичные направления. Это обобщение. Там, где Lean использует `||q||≤ρ`, для полной модели это получается из ограничения на все состояния `x_j`; для D1/D3 query-норма в доказательстве не требуется.
+The query bound $`\Vert q\Vert \le \rho`$ is available when the query is $`x_j`$.
 
-### Переход к полной переменной и сборка
+### Simultaneous variations
 
-Статья отдельно предупреждает, что `x_j` одновременно query, key и value. Lean сохраняет именно это разделение в промежуточных частных производных, затем объединяет блоки: `head_gradient_action` суммирует query-вклад с key/value-вкладами; `head_hessian_action` включает D3, два порядка D4, диагональные D5 и упорядоченные внедиагональные D6. `head_gradient_action_eq_simultaneous_deriv` и `head_gradient_action_deriv_eq_hessian_action` связывают эту сборку с производными полной функции состояния; `head_hessian_action_eq_explicit_blocks` связывает действие Hessian с явными блоками.
+Varying $`x_j`$ in both roles gives `head_gradient_action` and `head_hessian_action`. The identities `head_gradient_action_eq_simultaneous_deriv`, `head_gradient_action_deriv_eq_hessian_action` and `head_hessian_action_eq_explicit_blocks` connect these actions to the derivatives and explicit blocks.
 
-Оценка `head_gradient_action_norm_le` совпадает с (G): query-член `2Rβρ²||e_j||` плюс `Rc Σ_k α_k||e_k||`. Оценка `head_hessian_action_norm_le` совпадает с (H) с `K=4Rβρ(1+2βρ²)`, `sigma_a=Σ_{k≠j}α_k||a_k||`, `sigma_b` аналогично и `tau=Σ_{k≠j}α_k||a_k||||b_k||`. В частности, в Lean query-позиция исключена из `sigma` и `tau`, как в статье; её вклад вынесен отдельными блоками.
+The gradient estimate `head_gradient_action_norm_le` contains $`2R\beta \rho ^{2}\Vert e_j\Vert`$ and $`Rc \sum _k \alpha _k\Vert e_k\Vert`$. The Hessian estimate `head_hessian_action_norm_le` uses $`K=4R\beta \rho (1+2\beta \rho ^{2})`$ and the sums $`\sigma _a=\sum _{k\ne j}\alpha _k\Vert a_k\Vert`$, $`\sigma _b`$, $`\tau =\sum _{k\ne j}\alpha _k\Vert a_k\Vert \Vert b_k\Vert`$. The separate treatment of the query explains the exclusions in $`\sigma`$ and $`\tau`$.
 
-Для causal-маски `masked_head_state_output_restricted_hessian_integrand` переносит фактические производные на подтип видимых позиций, а `masked_head_state_output_restricted_hessian_norm_le` применяет (H) там. Это существенно: оценки затем работают только на причинном префиксе, а не случайно включают будущие позиции.
+The masked versions are `masked_head_state_output_restricted_hessian_integrand` and `masked_head_state_output_restricted_hessian_norm_le`.
 
-**Промежуточный статус D1–D6 и G/H:** формулы и записанные нормы совпадают с опубликованными (D1)–(D6), (G), (H); для D5 Lean доказывает чуть более сильную границу. Связь между блоками и полной производной также формализована. Осталось проверить последующее использование G/H в четырехточечной оценке одного слоя и сопоставить локальность/выпуклые области Step 0, которые являются необходимыми условиями применимости.
+The analytic identities and estimates match. Numerical checks are separate.
 
-## Сверка 3: интегральная формула, Step 0 и однослойное применение G/H
+## 3. Integration, causality and a single layer
 
-### Четырёхточечная формула
+### Four-point identity
 
-`FourPoint.fourPoint_identity_paper_notation` соответствует уравнению (4) статьи с теми же `A`, `B`, `B'`, `r`, `z_u`, `y_u`, `w_{u,t}` и смешанной разностью `00−10−01+11`. Второй интеграл формализован как производная отображения `z ↦ DG(z)[A]` вдоль `(1−u)B+uB'`, то есть с тем же порядком аргументов Hessian, что `H(w)[A,(1−u)B+uB']`. Комментарий к теореме явно указывает, что используется только `C²` на поверхности интерполяции; симметрия Hessian для смены порядка аргументов не подставляется.
+In `FourPoint.fourPoint_identity_paper_notation` the directions $`A`$, $`B`$, $`B'`$ and residual $`r`$ determine $`z_u`$, $`y_u`$ and $`w_{u,t}`$. For signs $`00-10-01+11`$, differentiating $`z \mapsto DG(z)[A]`$ along $`(1-u)B+uB'`$ gives $`H(w)[A,(1-u)B+uB']`$ under local $`C^{2}`$ regularity.
 
-Статья подчёркивает, что обычный параллелограмм мог бы выйти за шар радиуса `rho`. В Lean используется именно четырёхточечная поверхность `fourPointW` между сторонами квадрата, а не параллелограмм; предпосылки `hY`/`hW` в `head_state_output_fourPoint_norm_le` требуют радиусную границу для всех точек этих путей. Для четырёх углов в шаре она следует из выпуклости нормы. Следовательно, оценка производных применяется только на допустимой области.
+Convexity preserves the radius $`\rho`$ on `fourPointW`. The conditions `hY` and `hW` justify `head_state_output_fourPoint_norm_le`.
 
-### Step 0: причинность и softmax-вес
+### Causality and softmax weights
 
-- Lean `causalVisiblePrefix j = Finset.Iic j` задаёт видимые позиции `k≤j`, то есть decoder mask из статьи.
-- `causalVisiblePrefix_card_lower` доказывает, что у позднего query с `j.val+1≥N/2` видимый префикс содержит не меньше `N/2` позиций.
-- `maskedWeight_le_two_exp_div_length` и его causal-specialization дают `alpha_{jk}≤2 exp(2 beta rho²)/N=2 exp(Delta)/N`; для этого все query/key состояния ограничены `rho`, а `||B||≤beta`.
-- `causalMaskedNetworkState_fourPoint_early_agreement` переносит равенство четырёх входов на ранние позиции через причинность; однослойная лемма `causalMaskedLayerMap_fourPoint_eq_zero_of_prefix_eq` фиксирует, что там mixed difference ровно ноль.
-- Скрытые/будущие элементы групп ограничиваются в `causal_fourPointGroupEnvelopes_of_corner_bounds` пересечением групп с видимым префиксом. Мощности не возрастают; дизъюнктность сохраняется. Это корректно реализует причинный вариант групповых оценок.
+- `causalVisiblePrefix j = Finset.Iic j` means $`k\le j`$.
+- `causalVisiblePrefix_card_lower` uses $`j.val+1\ge N/2`$ to bound the visible count below by `N/2`.
+- `maskedWeight_le_two_exp_div_length` gives $`\alpha_{jk}\le 2\exp(2\beta\rho^2)/N\le 2\exp(\Delta)/N`$ under the radius $`\rho`$ and $`\Vert B\Vert \le \beta`$.
+- `causalMaskedNetworkState_fourPoint_early_agreement` and `causalMaskedLayerMap_fourPoint_eq_zero_of_prefix_eq` handle early agreement.
+- `causal_fourPointGroupEnvelopes_of_corner_bounds` assembles the group bounds.
 
-Есть индексный сдвиг обозначений: в Lean позиция — `Fin N` с нулевой координатой `val`, статья считает позиции с единицы. Поэтому `(j.val+1)≥N/2` — та же late-position граница, а ответ статьи на последнем токене соответствует `Fin.last n` при `N=n+1`.
+For `Fin N` the field `val` is zero-based. Use $`(j.val+1)\ge N/2`$ and take the answer at `Fin.last n` for $`N=n+1`$.
 
-### Применение G/H и коэффициенты перехода
+### Applying the gradient and Hessian estimates
 
-`masked_head_state_output_restricted_fourPoint_identity` применяет интегральную формулу к одному masked head на подтипе видимых позиций. `masked_head_state_output_restricted_fourPoint_norm_le` оценивает первый интеграл через G, второй — через H. Следующий слой этих выводов — `maskedOneHeadFourPointGroupBound` и компактизации:
+The identity `masked_head_state_output_restricted_fourPoint_identity` and estimate `masked_head_state_output_restricted_fourPoint_norm_le` feed into `maskedOneHeadFourPointGroupBound`.
 
-- вне `S∪T` Lean получает `K'(Q+mu*abar*Q') + 10 K(P+mu*abar*O)²`, вместе с residual `Q`; это в точности оценка (a)–(b) статьи;
-- внутри одной группы получается `K'(Q'+Q+mu*abar*Q') + 13 K O(P+mu*abar*O)`, вместе с residual `Q'`; это оценка (c) статьи после объединения `K'`-слагаемых.
+- Outside $`S\cup T`$ the bound $`K'(Q+\mu \bar a Q') + 10 K(P+\mu \bar a O)^{2}`$ controls the update of $`Q`$.
+- Within the groups $`K'(Q'+Q+\mu \bar a Q') + 13 K O(P+\mu \bar a O)`$ contributes to $`Q'`$ with gradient factor $`K'`$.
 
-`causalMaskedLayer_fourPoint_scalar_step` отдельно закрывает ранние query нулевым mixed difference, а поздние query разбирает через указанные one-head bounds. `causalMaskedLayer_fourPoint_envelope_step` подставляет `O=2rho`, `K=4R beta rho(1+2 beta rho²)`, `K'=2R(1+2 beta rho²)` и получает послойные неравенства перед нормировкой рекуррентности. Это соответствует статье по коэффициентам `10` и `13` и учитывает residual-слагаемое.
+The steps `causalMaskedLayer_fourPoint_scalar_step` and `causalMaskedLayer_fourPoint_envelope_step` use $`O=2\rho`$, $`K=4R \beta \rho (1+2 \beta \rho ^{2})`$ and $`K'=2R(1+2 \beta \rho ^{2})`$ with constants 10 and 13.
 
-### Оговорки и статус
+### Qualifications
 
-1. В статье после D1–D6 есть фраза о тестировании конечными разностями и худшем отношении `0.91`. Lean доказывает аналитические тождества и границы, но не эту эмпирическую статистику. Это ожидаемо: её нужно воспроизводить вычислительным экспериментом, не выдавать за часть kernel-checked доказательства.
-2. `CompleteSpace E` остаётся требованием интегральных/дифференциальных theorem interface. Для конечномерного евклидова пространства условие выполнено; если статья заявляет произвольное нормированное пространство, формулировку нужно согласовать.
-3. Предпосылки `ContDiffAt` на интерполяционной поверхности в общей four-point identity соответствуют локальной гладкости, но для softmax-head Lean доказывает глобальную гладкость и использует её как достаточное условие. Это удобное усиление для данного head, а не дополнительное ограничение на сеть в итоговом attention-only результате.
+1. The worst finite-difference ratio 0.91 is empirical.
+2. The integration argument uses `CompleteSpace E`, automatic in the paper’s space.
+3. The identity asks for `ContDiffAt` along the surface. The softmax head is globally smooth, so this imposes no extra network restriction.
 
-**Статус этого прохода:** D1–D6, G/H, интегральное тождество и однослойное применение сверены по формулам и константам; finite decoder interface закрыт. `CompleteSpace E` остаётся математической предпосылкой интегральных доказательств и автоматически выполнен в евклидовом пространстве статьи. Theorem 10/SwiGLU сверены ниже. Остаточные публикационные статусы Prop. 3, Prop. 9, instance-bound и экспериментов перечислены отдельно.
+The comparison holds with the stated interpretation of `CompleteSpace E`.
 
-## Сверка 4: Theorem 10 (MLP с ограниченной кривизной)
+## 4. Theorem 10 with bounded curvature
 
-### Lean-статус на текущем checkout
+### Updated Lean status
 
-Theorem 10 и `recmlp` формализованы. Абстрактная ветка включает `SmoothResidualMLP` с `f(0)=0`, локальными bounds первой/второй производных, positional residual lift, attention→MLP recurrence и finite-depth PC-margin adapter. Конечная оценка смешанной разности для допустимых четырёх траекторий дана `causalSmoothMLPNetworkFourPoint_envelopes_finite`; margin-переход сохраняет коэффициент `8 θ_L exp(2Δ)/N²`.
+The recurrence `recmlp` uses `SmoothResidualMLP` and $`f(0)=0`$. The finite estimate `causalSmoothMLPNetworkFourPoint_envelopes_finite` yields the mixed-difference step used to obtain margin bound $`8 \theta _L \exp (2\Delta )/N^{2}`$.
 
-Для конкретного SwiGLU формализованы SiLU, глобальные derivative bounds `1.1` и `0.5`, композиционные bounds с коэффициентами `2.1` и `2.2+0.5‖W₁‖r`, а также конечная decoder margin-оценка. Новая layerwise-версия использует фактический `Aᵢ` каждого слоя без общего `M`; доказана явная форма
-`E_L=(∏_{i=0}^{L−1} A_i^(2^(L−1−i)))B₀^(2^L)`.
+SiLU bounds 1.1 and 0.5 give SwiGLU coefficients 2.1 and $`2.2+0.5\Vert W_1\Vert r`$ after factoring out the weight norms and radius as appropriate. The layerwise factors $`A_i`$ avoid a common $`M`$.
+The exact solution is
 
-Условия локальной гладкости остаются локальными: шар производных должен содержать фактический attention-radius `tildeρ`; допустимо задать больший `smoothRadius`. Конечные адаптеры принимают данные только на `Fin L`, а пустой хвост строится внутри Lean. Margin-теорема условна на `hSolve` — она не доказывает существование сети, решающей PC.
+```math
+E_L=\left(\prod_{i=0}^{L-1}A_i^{2^{L-1-i}}\right)B_0^{2^L}.
+```
 
-GELU-специализация и её константы `1.13`, `0.80` не формализованы. Это отдельная необязательная ветка, не пробел в SwiGLU-доказательстве. Внешняя независимая проверка отложена до публикации по решению автора.
+The local ball of radius $`\widetilde{\rho }`$ is represented by `smoothRadius`. Only layers in `Fin L` are required. The margin statement retains `hSolve`.
 
-## Сверка 5: остальные результаты summary
+The GELU constants 1.13 and 0.80 remain outside this check.
 
-| Утверждение | Что найдено в статье/материалах | Статус относительно текущего Lean |
+## 5. Remaining claims in the early summary
+
+| Claim | Evidence | Scope |
 |---|---|---|
-| One retrieval, строки 61–63 | Представлено как известный результат с цитатами и контрастной конструкцией; сам summary не доказывает его | Не входит в Lean; это допустимо, если оставить как background и корректно цитировать |
-| Prop. 3, logit-range-only, `prop:Ffree` | Конструкция двух слоёв описана в `formal_model.tex`; summary теперь ограничивает comparison с one-retrieval широким режимом `Δ≥ln2` | Аналитическая конструкция, не Lean; при малом `Δ` остаётся разрыв в сравнении с one-retrieval upper bound |
-| Prop. 9, Lipschitz/ReLU | Аналитическое доказательство добавлено в summary и formal_model: конечная ReLU-реализация distance-функций и векторная Lipschitz-оценка расписаны | Не Lean-формализовано; proof в тексте завершён после исправления явной константы `N→N+1`; независимый review оставлен после публикации |
-| Instance-bound corollary, §7.5 | Направленные формулы (D1)–(D6) выведены через restricted operator norms на span четырёхточечных разностей; softmax denominator ограничен visible keys | Аналитическая рекуррентность обоснована при локальных MLP derivative caps и `μ ᾱ_inst≤1`; численный пересчёт выполнен со спектральными нормами на SVD-базисах и локальными GELU caps. Lean-перенос и interval-сертификация остаются открытыми |
-| Табличные наклоны, finite-difference ratios и сетевые эксперименты | Это numerical claims; исходники доступны в `experiments/e5_mlp/`, а пересчёт instance-bound — в `certify_directional.py`. | Directional table пересчитана и воспроизводима на 16 детерминированных дизайнах на строку в float64. Она использует спектральные нормы на SVD rank-revealed bases и локальные GELU caps; interval-сертификации и Lean-проверки нет. |
+| One retrieval, lines 61–63 | Earlier literature | Background |
+| Proposition 3, `prop:Ffree` | Two layers in `formal_model.tex`. The comparison uses $`\Delta \ge \ln 2`$. | Analytic. The small-$`\Delta`$ gap remains. |
+| Proposition 9 | Finite ReLU distance construction and vector Lipschitz bound | Corrected $`N\to N+1`$. Independent review deferred. |
+| Instance bound §7.5 | Restricted norms on spans of four-point differences and a visible-key denominator | Requires local derivative bounds and $`\mu \bar \alpha _{\rm inst}\le 1`$. No interval or Lean certificate. |
+| Experiments | `experiments/e5_mlp/` and `certify_directional.py` | Float64, 16 designs per row, SVD bases and local GELU bounds. |
 
-**Практическое следствие:** Theorem 7 attention-only и Theorem 10 smooth-MLP/SwiGLU имеют Lean-проверенные доказательные цепочки и конечные интерфейсы. Это не означает, что все claims summary формализованы: Prop. 9 имеет аналитическое доказательство в тексте, но не Lean-перенесена; Prop. 3 имеет аналитическую конструкцию, но не Lean-формализована; instance-bound имеет аналитическое directional обоснование и воспроизводимую float64-таблицу, но она ещё не перенесена в Lean и численно не interval-сертифицирована. One-retrieval остаётся внешним background. Внешняя независимая проверка всех доказательств запланирована после публикации.
+The scope of the kernel check must be stated claim by claim.
 
-## Сводка аудита на текущем checkout
+## Summary at this stage
 
+- Checked in Lean were the attention-only, smooth residual and SwiGLU bounds.
+- The early Propositions 3 and 9 had written proofs.
+- Directional bounds in `formal_model.tex` still needed separate formalization.
+- The GELU constants 1.13 and 0.80 were outside the proof.
 
-- **Lean-проверенные результаты:** attention-only Theorem 7 и его encoder/decoder chains; smooth-MLP Theorem 10 и finite-depth adapter; SiLU/SwiGLU derivative bounds и конечная layerwise decoder margin-оценка.
-- **Оставшиеся claims статьи:** Prop. 3 имеет аналитическую конструкцию, но не Lean-формализована; для instance-bound остаётся Lean-перенос и численная interval-сертификация (float64-пересчёт уже воспроизводим). Prop. 9 доказана в тексте после поправки явной константы, но остаётся без Lean-формализации и внешнего review.
-- **Численная воспроизводимость:** `formal_model.tex` ссылается на experiment scripts/data, которых нет в checkout; доступные summary содержат агрегированные наклоны/gaps, но не layerwise параметры для новой оценки.
-- **Необязательная математическая ветка:** GELU и константы `1.13`, `0.80` не формализованы; это не мешает конкретной SwiGLU-ветке.
+Building Lean checks the formal terms. Matching the manuscript requires the comparisons above.
 
-Итог: Lean-сборка проверяет записанные термы Theorem 7 и Theorem 10/SwiGLU при их явных hypotheses. Она не подтверждает экспериментальные таблицы, не закрывает claims Prop. 3/9/instance-bound и не заменяет независимый review. Сверка статьи с Lean должна сохранять эти разные статусы явно.
+## 6. Assumptions of the explicit SwiGLU margin bound
 
-## Сверка 6: предпосылки явной SwiGLU margin-теоремы
+Follow `pcSwiGLUDecoder_margin_finite_explicit` in `Math/AttentionHead/SwiGLU.lean` through `swigluTheta_finite_from_radius_recurrence` and `pcSwiGLUDecoder_margin_of_theta_bound`. Compare `summary_en.tex` and `formal_model/formal_model.tex`, label `thm:smoothmlp`.
 
-Проверена декларация `pcSwiGLUDecoder_margin_finite_explicit` в `Math/AttentionHead/SwiGLU.lean` (рядом с ней находятся `swigluTheta_finite_from_radius_recurrence` и общий переход `pcSwiGLUDecoder_margin_of_theta_bound`). Источники в рукописи: `summary_en.tex`, Theorem 10, строки 76–78; развёрнутая формулировка и доказательство — `formal_model/formal_model.tex`, Theorem `thm:smoothmlp`, строки 652–700, особенно формула радиуса перед Theorem 10, (rec) около строки 373 и (recmlp) около строки 662.
-
-| Предпосылка / компонент Lean theorem | Сверка с текстом | Статус и точное замечание |
+| Component | Comparison | Effect |
 |---|---|---|
-| Архитектура `attention → u + f_ℓ(u)`; `f_ℓ(0)=0` | В `thm:smoothmlp` MLP позиционный, резидуальный; условие `f_ℓ(0)=0` явно требуется для радиусного шага. SwiGLU `W₂(SiLU(W₁x)⊙W₃x)` удовлетворяет ему, так как `SiLU(0)=0` и `W₃0=0`. | Совпадает для рассматриваемой SwiGLU-модели. Отдельный bias в ветвях здесь не разрешён; это соответствует указанной в статье формуле SwiGLU без bias. |
-| Локальная гладкость и коэффициенты MLP | Статья требует `C²` и ограничения производных на шаре `tildeρ_ℓ=(1+H R_ℓ)ρ_{ℓ−1}`. Lean строит те же оценки SwiGLU: `m_ℓ=2.1‖W₁‖‖W₂‖‖W₃‖r_ℓ`, `c_ℓ=‖W₁‖‖W₂‖‖W₃‖(2.2+0.5‖W₁‖r_ℓ)`, и требует `tildeρ_ℓ≤r_ℓ`. | Формулы коэффициентов совпадают, если положить `r_ℓ=tildeρ_ℓ`. Lean допускает больший `r_ℓ`; тогда нужны derivative bounds на большем шаре, то есть это более сильный, но не обязательный выбор интерфейса. Для буквальной специализации следует брать равенство. |
-| Radius recurrence | Статья задаёт `tildeρ_ℓ=(1+H R_ℓ)ρ_{ℓ−1}` и `ρ_ℓ=(1+M_ℓ)tildeρ_ℓ`. Lean `hRadiusStep` использует множитель `(1+m_ℓ)(ρ+H R ρ)`. | Совпадает как рекурсия для выбранной радиусной оболочки, если `M_ℓ=m_ℓ`. Это bound на все состояния, а не утверждение о равенстве фактической нормы состояния радиусу. |
-| Attention recurrence и коэффициенты | `K_ℓ=4R_ℓβ_ℓρ_{ℓ−1}(1+2β_ℓρ_{ℓ−1}²)`, `K′_ℓ=2R_ℓ(1+2β_ℓρ_{ℓ−1}²)`, `O_ℓ=2ρ_ℓ`; MLP-обновление — (recmlp). | В SwiGLU-специализации Lean используются те же выражения (Lean называет `K′` параметром `Kpaper`), а `Omlp=ρ+H Rρ=tildeρ`. Формула объединённого `smoothMLPPaperStep` реализует attention-шаг с последующим MLP-шагом, сохраняя множители `1+m` и кривизностные слагаемые. Совпадает по формулам. |
-| Фиксированное число голов | Статья задаёт `H` голов в каждом слое. Lean использует `card(heads_ℓ)` и в composed theorem требует только `card(heads_ℓ)≤H₀` на реальных слоях. | Lean обобщает текст на меняющееся число голов. Для буквального экземпляра статьи берётся постоянное число голов и `H₀=H`. Само обобщение не усиливает сетевые условия. |
-| Равномерный общий cap `M` и явный depth bound | Theorem 10 допускает послойные `M_ℓ,M′_ℓ` и attention-параметры. Новый конечный corollary задаёт `S=Q^Lρ₀`, `Q=(1+2.1W³r₀)(1+H₀R₀)`, `B₀=2S`; общий `M` автоматически равен максимуму восьми верхних границ для `1,H₀,K,Kpaper,O,m,c,Omlp`. | Это дополнительный, потенциально очень грубый интерфейс для оценки `θ_L≤(168M⁵)^(2^L−1)(2S)^(2^L)`, а не предпосылка базовой Theorem 10. После добавления простых uniform caps `H₀,R₀,β₀,W,r₀` и начального радиуса отдельные условия `hMHead`, `hMK`, `hMKpaper`, `hMO`, `hMOmlp`, `hMLip`, `hMSecond` выводятся; пользователь теоремы больше не задаёт их отдельно. Зависимость от `L` остаётся крайне быстрой, поэтому практическую силу оценки нужно оценивать отдельно. |
-| Layerwise finite-depth envelope | Новые `pcSwiGLUDecoder_margin_bound_finite_layerwise` и `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` используют `E₀=2S`, `Eₗ₊₁=AₗEₗ²`, где `Aₗ` — точный `smoothMLPPaperStepQuadraticFactor` из параметров соответствующего слоя. Теперь Lean также доказывает `E_L=(∏_{i=0}^{L-1}A_i^{2^{L-1-i}})B₀^{2^L}` и basic-layer corollary даёт этот явный продукт. При сравнении двух basic-layer corollary совпадают `hn`, `hL`, `hLength`, `hDelta`, `hEmbed`, `hReadout`, `hSolve`, начальные условия `1≤ρ₀`, `ρ(0)≤ρ₀`, `1≤ρ(0)`, неотрицательность `H₀,R₀,W,r₀` и послойные caps `heads≤H₀`, `R≤R₀`, `‖Wⱼ‖≤W`, `r≤r₀`. Оба выводят `S=Q^Lρ₀` и `B₀=2S`. | Layerwise-варианту не нужны `β₀≥0` и `βᵢ≤β₀`; фактические `βᵢ` входят в `Aᵢ`, а `hDelta` остаётся. Общий cap `M` не строится. Сохранено условие `hSolve`: теорема ограничивает margin при условии решения PC, но не доказывает разрешимость. Численный выигрыш нельзя установить без фактических layerwise параметров. Старый uniform-cap corollary остаётся альтернативой. |
-| Стартовый радиус | Теорема требует `1≤ρ(0)` и `ρ(0)≤ρ₀`; можно взять `ρ₀=ρ(0)`, тогда второе условие рефлексивно, а первое совпадает с условием decoder-теоремы. | Не является существенным новым ограничением при таком выборе параметра. `hEmbed` отдельно сохраняет unit-norm условие статьи для токеновых embeddings. |
-| `Delta`, длина и margin conclusion | Theorem 7 требует `N≥4 exp(Delta_max)` и заключает `γ≤8 θ_L exp(2Delta_max)/N²`. Lean использует `N=n+1`, `hLength:4 exp Delta≤n+1` и послойные `2β_ℓρ_ℓ²≤Delta`; заключение сохраняет коэффициент `8 exp(2Delta)/(n+1)²`. | Числа и коэффициент совпадают; `Delta` — допустимая верхняя граница для `Delta_max`. `hSolve` — естественная условная предпосылка, что сеть действительно решает PC с маржой `gamma`. |
-| Конечная глубина против предпосылок на все `ℓ` | Исходная composed theorem использовала глобальные предпосылки. `FiniteCausalSwiGLUData` и `pcSwiGLUDecoder_margin_bound_finite_explicit` принимают все данные только по `Fin L`; `pcSwiGLUDecoder_margin_from_basic_layer_caps` дополнительно выводит caps из исходных параметрических ограничений и радиусной рекурсии. | **Расхождение интерфейса устранено.** После `L` доказательство внутренне подставляет пустое внимание, `f=0` (нулевой residual SwiGLU) и постоянный радиус; от пользователя не нужны условия на фиктивный хвост. Uniform входы — верхние границы `H₀,R₀,β₀,W,r₀`, начальный `ρ₀` и нижняя оценка на фактический `ρ(0)`. `lake build Math.AttentionHead` проходит. |
+| $`\mathrm{attention} \to u + f_\ell (u)`$ and $`f_\ell (0)=0`$ | `thm:smoothmlp` requires $`f_\ell (0)=0`$. The map $`W_2(\mathrm{SiLU}(W_1x)\odot W_3x)`$ satisfies it by $`\mathrm{SiLU}(0)=0`$ and $`W_30=0`$. | Matches |
+| $`C^{2}`$ on the ball $`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$ | The bounds are $`m_\ell =2.1\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert r_\ell`$ and $`c_\ell =\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert (2.2+0.5\Vert W_1\Vert r_\ell )`$, with $`\widetilde{\rho }_\ell \le r_\ell`$. | Choose $`r_\ell =\widetilde{\rho }_\ell`$ for literal agreement. A larger $`r_\ell`$ increases the estimates. |
+| $`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$ and $`\rho _\ell =(1+M_\ell )\widetilde{\rho }_\ell`$ | `hRadiusStep` gives $`(1+m_\ell )(\rho +H R \rho )`$. | Set $`M_\ell =m_\ell`$. |
+| $`K_\ell =4R_\ell \beta _\ell \rho _{\ell -1}(1+2\beta _\ell \rho _{\ell -1}^{2})`$, $`K'_\ell =2R_\ell (1+2\beta _\ell \rho _{\ell -1}^{2})`$ and $`O_\ell=2\rho_\ell`$ | $`K'`$ is called `Kpaper`. The post-attention radius is $`O_{\rm mlp}=\rho +H R\rho =\widetilde{\rho }`$. | `smoothMLPPaperStep` uses the residual multiplier $`1+m`$. |
+| Fixed $`H`$ | Lean uses $`\mathrm{card}(\mathrm{heads}_\ell )`$ with $`\mathrm{card}(\mathrm{heads}_\ell )\le H_0`$. | Take $`H_0=H`$. |
+| Common cap $`M`$ | Theorem 10 allows $`M_\ell ,M'_\ell`$. Set $`S=Q^L\rho _0`$, $`Q=(1+2.1W^{3}r_0)(1+H_0R_0)`$ and $`B_0=2S`$. Take $`M`$ as the maximum of bounds for $`1,H_0,K,K',O,m,c,O_{\rm mlp}`$ to obtain $`\theta_L\le(168M^5)^{2^L-1}(2S)^{2^L}`$. | The caps $`H_0,R_0,\beta _0,W,r_0`$ and initial radius imply `hMHead`, `hMK`, `hMKpaper`, `hMO`, `hMOmlp`, `hMLip` and `hMSecond`. The dependence on $`L`$ is very fast. |
+| Layerwise version | `pcSwiGLUDecoder_margin_bound_finite_layerwise` and `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` use $`E_0=2S`$, $`E_{\ell +1}=A_{\ell}E_{\ell}^{2}`$ with $`A_{\ell}`$ given by `smoothMLPPaperStepQuadraticFactor`. Thus $`E_L=\left(\prod_{i=0}^{L-1}A_i^{2^{L-1-i}}\right)B_0^{2^L}`$. Both versions use `hn`, `hL`, `hLength`, `hDelta`, `hEmbed`, `hReadout`, `hSolve`, initial bounds $`1\le \rho _0`$, $`\rho (0)\le \rho _0`$, $`1\le \rho (0)`$, nonnegative $`H_0,R_0,W,r_0`$ and $`\mathrm{heads}\le H_0`$, $`R\le R_0`$, $`\Vert W_j\Vert \le W`$, $`r\le r_0`$. Both derive $`S=Q^L\rho _0`$ and $`B_0=2S`$. | Drop $`\beta _0\ge 0`$ and $`\beta _i\le \beta _0`$. Actual $`\beta _i`$ enter $`A_i`$ and `hDelta` remains. No common $`M`$ is needed. The assumption `hSolve` still requires a solver. |
+| Initial radius | $`1\le \rho (0)`$ and $`\rho (0)\le \rho _0`$ hold with $`\rho _0=\rho (0)`$ if the decoder has the required initial lower bound. | `hEmbed` keeps the token norm condition. |
+| $`\Delta`$ and length | Theorem 7 uses $`N\ge 4 \exp (\Delta _{\mathrm{max}})`$ and gives $`\gamma \le 8 \theta _L \exp (2\Delta _{\mathrm{max}})/N^{2}`$. Lean takes $`N=n+1`$, `hLength:4 exp Delta≤n+1` and $`2\beta _\ell \rho _\ell ^{2}\le \Delta`$, preserving $`8 \exp (2\Delta )/(n+1)^{2}`$. | $`\Delta`$ may upper-bound $`\Delta _{\mathrm{max}}`$. The assumption `hSolve` requires margin $`\gamma`$. |
+| Finite depth versus all $`\ell`$ | `FiniteCausalSwiGLUData` and `pcSwiGLUDecoder_margin_bound_finite_explicit` take data on `Fin L`. The theorem `pcSwiGLUDecoder_margin_from_basic_layer_caps` derives the caps. | Beyond $`L`$ use empty heads, $`f=0`$ and constant radius. Inputs are $`H_0,R_0,\beta _0,W,r_0`$, $`\rho _0`$ and a lower bound on $`\rho (0)`$. The build `lake build Math.AttentionHead` passed. |
 
-### Итог аудита предпосылок
+### Assessment
 
-По математическому содержанию SwiGLU-формулы, двухшаговая рекуррентность и итоговый margin factor сверены с `formal_model.tex` и `summary_en.tex`. Конечный интерфейс и вывод caps из исходных uniform bounds формализованы. Масштаб результата разобран в [swiglu_bound_scale_review.md](swiglu_bound_scale_review.md): для иллюстративных caps правая часть уже чрезмерно велика при умеренных `L`, а raw caps экспериментальных моделей в доступных файлах отсутствуют. Это ограничивает практическую силу corollary, но не корректность доказательства.
+The formulas, two stages of the recurrence and margin factor match `formal_model.tex` and `summary_en.tex`. See [swiglu_bound_scale_review.md](swiglu_bound_scale_review.md) for the size of the bound at moderate $`L`$. Missing experimental parameters limit the numerical comparison.
 
-### Внутренний чек-лист соответствия
+### Internal checklist at the time of review
 
-- [x] Конечная глубина decoder и finite SwiGLU/smooth-MLP adapters: гипотезы относятся только к реальным первым `L` слоям.
-- [x] Пространство состояний и readout: для статьи берём `EuclideanSpace ℝ (Fin d)` и функционал `innerSL ℝ w`; норма readout ограничена нормой вектора.
-- [x] Сверены индексация `rho`, `Delta`, softmax bound, causal prefix, локальная гладкость и область интерполяции.
-- [x] Сверены четыре PC-входа, ответы и cancellation margin `1/2`.
-- [x] Сверены формулы D1–D6, сборка производных и оценки G/H.
-- [x] Сверены абстрактная `recmlp`, SwiGLU derivative constants и layerwise finite-depth factor.
-- [x] Prop. 3 и Prop. 9 получили синхронизированные текстовые формулировки и доказательства; обе остаются вне Lean.
-- [x] Вывести направленные instance-оценки (D1)–(D6) и уточнить видимый softmax denominator.
-- [x] Подтвердить experiment artifacts и пересчитать таблицу по directional constants (float64, 16 дизайнов на строку).
-- [ ] Перенести directional recurrence в Lean; отдельно оценить необходимость interval-сертификации вычислительной таблицы.
-- [ ] Независимую внешнюю проверку выполнить после публикации, как решено автором.
+- [x] Restrict finite adapters to the actual $`L`$ layers.
+- [x] Use `EuclideanSpace ℝ (Fin d)` and `innerSL ℝ w` with the readout norm bound.
+- [x] Compare $`\rho`$, $`\Delta`$, masks, local smoothness and interpolation.
+- [x] Verify the four answers and factor `1/2`.
+- [x] Compare D1–D6 and their assembly.
+- [x] Check `recmlp`, SwiGLU constants and the layerwise factor.
+- [x] Synchronize the written proofs of the early Propositions 3 and 9.
+- [x] Derive directional estimates and specify the visible denominator.
+- [x] Recompute the directional table in float64 using 16 designs per row.
+- [ ] Formalize the directional recurrence and assess interval certification.
+- [ ] Obtain an independent review after publication.

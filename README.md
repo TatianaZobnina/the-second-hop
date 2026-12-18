@@ -24,6 +24,14 @@ The [manuscript](arxiv/dist/Sharp-Margins-Zobnina.pdf) and the Lean theorem stat
 - [Standalone Lean project](publication/named/Sharp-Margins-Zobnina-Lean.zip) · [SHA-256 checksum](publication/named/SHA256SUMS). The archive includes instructions, a PROOFS.md index of 49 declarations, author attribution, and the Apache 2.0 license for the formalization.
 - [Earlier mathematical model in Russian](formal_model/formal_model.tex) · [Lean sources](Math/AttentionHead/) · [Numerical investigations](experiments/)
 
+## Mathematical audits
+
+- [Polynomial ReLU construction](relu_polynomial_audit.md)
+- [Regrouping D3–D6](swiglu_d4_transfer.md)
+- [Appendix F and Lean](internal_review/appendix_f_lean.md)
+- [Size of the SwiGLU bound](swiglu_bound_scale_review.md)
+- [Early manuscript and Lean](article_lean_conformance_audit.md)
+
 ## Verify the proofs
 
 Install Git and [elan](https://github.com/leanprover/elan). Run the following commands from the repository root or the extracted Lean project directory.

@@ -1,66 +1,68 @@
-# Приложение F · Сверка с Lean
+# Appendix F and its Lean formalization
 
-> Историческая запись проекта по состоянию на 18 декабря 2026 года. Часть ранних опытов и служебных файлов осталась в локальном архиве. Актуальные результаты и команды проверки приведены в [README](../README.ru.md).
+[Русский](appendix_f_lean.ru.md)
 
-[Текст приложения](../icml2027/label_geometry.tex) · [Проверка зависимостей](../audits/OneHeadLabels.lean)
+> Historical record as of 18 December 2026. Some early experiments and working files remain in the private archive. See the [README](../README.md) for current results and commands.
 
-Обозначения находятся в `AttentionHead.OneHead.Labels`. Функция `Label n` получает произвольную таблицу и запрос. Определение `Solves` использует прежние `layer`, `embed`, `OneLayer.finalState` и `read`. Лемма `twoHop_iff` проверяет совпадение исходной задачи с частным случаем.
+[Appendix text](../icml2027/label_geometry.tex) · [axiom check](../audits/OneHeadLabels.lean)
 
-| Утверждение | Состояние |
+The definitions live in `AttentionHead.OneHead.Labels`. A `Label n` accepts any table and query. The predicate `Solves` reuses `layer`, `embed`, `OneLayer.finalState` and `read`. The lemma `twoHop_iff` identifies the original task as a special case.
+
+| Claim | Verified result |
 |---|---|
-| Достижимость липшицева зазора для любых меток | [witness](../Math/AttentionHead/OneHeadLabels.lean) даёт точные оценки всех классов с зазором $M\min(1,t)$. |
-| Зависимость от таблицы при одном запросе | Там же `single_edit` выводит существование изменения одной строки из `Depends`. Леммы `maximum` и `supremum` дают $Mt$ при $t\le 1$. |
-| Геометрия двух групп правок | [edge и parallel](../Math/AttentionHead/OneHeadLabelRectangle.lean) выводят длины и параллельность. Множества правок вычисляются по различающимся строкам. Четвёртая таблица строится функцией `combine`. |
-| Верхняя оценка для чередующихся меток | Там же `Rectangle.supremum_le` даёт $\min(Mt,\sqrt{k\ell/2}M't^2)$ для локальных бюджетов на шаре радиуса не менее $1+R$. Непустота доказана нулевой картой. Условие $t\le1$ здесь не нужно. |
-| Чтение любой фиксированной строки | [fixedRow_maximum](../Math/AttentionHead/OneHeadFixedRow.lean) даёт точный гладкий максимум $Mt$ при $n\ge2$ и неотрицательных бюджетах. Линейный свидетель имеет нулевую кривизну. |
-| Один центр | [OneHeadLabelBump](../Math/AttentionHead/OneHeadLabelBump.lean) доказывает $C^2$, обе операторные оценки и зануление до второго порядка при $\|x-c\|\ge r$. |
-| Замкнутые шары кодов | [OneHeadLabelBalls](../Math/AttentionHead/OneHeadLabelBalls.lean) доказывает попарное непересечение, исключение нуля и значения локальной функции во всех центрах. |
-| Векторная интерполяция | [OneHeadLabelSum](../Math/AttentionHead/OneHeadLabelSum.lean) доказывает гладкость суммы, её значения на кодах и в нуле, а также обе глобальные оценки. |
-| Нижняя граница гладкой маржи | [OneHeadLabelMargin](../Math/AttentionHead/OneHeadLabelMargin.lean) даёт точную маржу построенной сети и нижнюю границу супремума для любой разметки. |
+| Lipschitz gap for arbitrary labels | [witness](../Math/AttentionHead/OneHeadLabels.lean) gives the exact class scores with gap $`M\min(1,t)`$. |
+| Table dependence at a fixed query | In the same file `single_edit` derives a single-row change from `Depends`. The lemmas `maximum` and `supremum` give $`Mt`$ when $`t\le 1`$. |
+| Geometry of two edit groups | [edge and parallel](../Math/AttentionHead/OneHeadLabelRectangle.lean) give lengths and parallelism. The sets consist of rows that differ. The function `combine` constructs the fourth table. |
+| Upper bound for alternating labels | In the same file `Rectangle.supremum_le` gives $`\min(Mt,\sqrt{k\ell/2}M't^2)`$ for local budgets on a ball of radius at least $`1+R`$. The zero map proves nonemptiness. This step does not need $`t\le1`$. |
+| Reading any fixed row | [fixedRow_maximum](../Math/AttentionHead/OneHeadFixedRow.lean) gives the exact smooth maximum $`Mt`$ for $`n\ge2`$ and nonnegative budgets. The linear witness has zero curvature. |
+| One center | [OneHeadLabelBump](../Math/AttentionHead/OneHeadLabelBump.lean) proves $`C^2`$ regularity, both operator bounds and vanishing through order two for $`\Vert x-c\Vert \ge r`$. |
+| Closed balls around codes | [OneHeadLabelBalls](../Math/AttentionHead/OneHeadLabelBalls.lean) proves pairwise disjointness, exclusion of the origin and local function values at all centers. |
+| Vector interpolation | [OneHeadLabelSum](../Math/AttentionHead/OneHeadLabelSum.lean) proves smoothness of the sum, its values on codes and at zero, and both global bounds. |
+| Smooth lower bound | [OneHeadLabelMargin](../Math/AttentionHead/OneHeadLabelMargin.lean) gives the constructed network’s exact margin and a lower bound on the supremum for every labeling. |
 
-## Один центр · доказано
+## One center
 
-[Проверка формулы](../audits/OneHeadLabelBump.lean) использует $\phi(x)=(\max(1-\|x-c\|^2/r^2,0))^3$ в вещественном пространстве со скалярным произведением, $r>0$. Лемма `bump_eq` связывает запись статьи с определением Lean. В центре значение равно единице.
+The [Formula check](../audits/OneHeadLabelBump.lean) uses $`\phi(x)=(\max(1-\Vert x-c\Vert ^2/r^2,0))^3`$ in a real inner product space with $`r>0`$. The lemma `bump_eq` connects the paper’s formula to the Lean definition. Its value at the center is one.
 
-Для $p(v)=\max(v,0)^3$ доказаны $p'(v)=3\max(v,0)^2$ и $p''(v)=6\max(v,0)$, включая ноль. Лемма `boundary` даёт ноль для самой функции и обеих производных на сфере. Леммы `outside`, `deriv_zero` и `second_zero` покрывают также внешность шара.
+For $`p(v)=\max(v,0)^3`$ the proofs give $`p'(v)=3\max(v,0)^2`$ and $`p''(v)=6\max(v,0)`$, including at zero. The lemma `boundary` gives zero for the function and both derivatives on the sphere. The lemmas `outside`, `deriv_zero` and `second_zero` also cover the exterior.
 
-На шаре для $v=1-\|x-c\|^2/r^2$ имеем $\|Dv\|\le 2/r$. Отсюда первая оценка даёт $3\cdot 2/r=6/r$. Во второй оценке член с произведением первых производных даёт $24/r^2$, член со второй производной уровня даёт $6/r^2$. Итоговые `deriv_bound` и `second_bound` действуют на всём пространстве независимо от размерности.
+Inside the ball, for $`v=1-\Vert x-c\Vert ^2/r^2`$ we have $`\Vert Dv\Vert \le 2/r`$. The first estimate yields $`3\cdot 2/r=6/r`$. In the second, the product of first derivatives contributes $`24/r^2`$ and the second derivative of the level function contributes $`6/r^2`$. The resulting `deriv_bound` and `second_bound` hold everywhere independently of dimension.
 
-## Разделение кодов · доказано
+## Separation of codes
 
-[Проверка формулировки и аксиом](../audits/OneHeadLabelBalls.lean) использует только $0<t\le1$, где $t=R/(n+1)$. Центр индексируется парой из таблицы и запроса. Для разных пар лемма `input_distance` даёт расстояние не меньше $\sqrt{2}\min(1,t)$ независимо от меток. Прежняя лемма `code_distance` теперь следует из неё.
+The [Statement and axiom check](../audits/OneHeadLabelBalls.lean) uses only $`0<t\le1`$ with $`t=R/(n+1)`$. Each table–query pair indexes one center. For distinct pairs `input_distance` gives distance at least $`\sqrt{2}\min(1,t)`$ regardless of labels. The earlier `code_distance` follows.
 
-При $r=t/2$ имеем $2r=t<\sqrt{2}t$. По `balls_disjoint` замкнутые шары попарно не пересекаются. По `zero_outside` расстояние до нуля строго больше $r$, поскольку норма центра не меньше единицы. В каждой точке подходит не более одного индекса (`unique_ball`). Вне своего шара функция и обе производные равны нулю (`vanish_off_ball`), включая случай точки $0$ по `zero_not_mem`. В центре $X_j$ функция $\phi_i$ равна единице при $i=j$ и нулю при $i\ne j$ (`bump_at_code`).
+At $`r=t/2`$ we have $`2r=t<\sqrt{2}t`$. By `balls_disjoint` the closed balls are pairwise disjoint. By `zero_outside` their centers are farther than $`r`$ from zero because each center has norm at least one. At most one index applies at any point (`unique_ball`). The function and its first two derivatives vanish outside its ball (`vanish_off_ball`), including at $`0`$ by `zero_not_mem`. At center $`X_j`$ the function $`\phi_i`$ equals one for $`i=j`$ and zero for $`i\ne j`$ (`bump_at_code`).
 
-## Конечная сумма · доказано
+## Finite sum
 
-Для произвольной разметки $y$ и $\lambda\ge0$ функция $F(x)=\lambda\sum_i\phi_i(x)e_{y_i}$ имеет класс $C^2$. При $0<t\le1$ и $r=t/2$ она удовлетворяет $F(0)=0$ и $F(X_j)=\lambda e_{y_j}$. Индекс пробегает все пары из таблицы и запроса. Совпадение меток у разных входов допустимо.
+For any labeling $`y`$ and $`\lambda\ge0`$, the map $`F(x)=\lambda\sum_i\phi_i(x)e_{y_i}`$ is $`C^2`$. When $`0<t\le1`$ and $`r=t/2`$, it satisfies $`F(0)=0`$ and $`F(X_j)=\lambda e_{y_j}`$. The index ranges over all table–query pairs. Multiple inputs may share a label.
 
-В каждой точке вне всех шаров сумма тождественно равна нулю в некоторой окрестности (`local_zero`). В точке замкнутого шара с индексом $i$ сумма совпадает с соответствующим слагаемым в некоторой окрестности (`local_term`). Окрестность получается пересечением конечного числа открытых дополнений остальных шаров. Это работает и на границе. Локальное равенство переносится на обе производные Фреше.
+Outside all balls, the sum is identically zero on a neighborhood (`local_zero`). In the closed ball indexed by $`i`$ the sum locally agrees with the corresponding term (`local_term`). Intersect the open complements of the finitely many other balls. This also works on the boundary. Local equality transfers to both Fréchet derivatives.
 
-Теорема `interpolate_bounds` даёт $\|DF(x)\|\le 6\lambda/r$ и $\|D^2F(x)\|\le 30\lambda/r^2$ без множителя числа входов. Теорема `interpolate_budgets` подставляет $\lambda=\min(Mt/12,M't^2/120)$ и даёт оценки $M,M'$ для всех $x$. [Проверка формулы](../audits/OneHeadLabelSum.lean) использует скалярный множитель перед суммой.
+Theorem `interpolate_bounds` gives $`\Vert DF(x)\Vert \le 6\lambda/r`$ and $`\Vert D^2F(x)\Vert \le 30\lambda/r^2`$ without a factor counting the inputs. Theorem `interpolate_budgets` substitutes $`\lambda=\min(Mt/12,M't^2/120)`$ and yields bounds $`M,M'`$ for every $`x`$. The [Formula check](../audits/OneHeadLabelSum.lean) places the scalar outside the sum.
 
-## Маржа полного декодера · доказано
+## Full decoder margin
 
-В `decoder` интерполянт включён в `SmoothResidualMLP` с радиусом $1+R$ и бюджетами $M,M'$. Для остаточной связи тождественная карта даёт нулевую вторую производную. На выходе общей головы считывание самого кода равно нулю, поэтому после прибавления интерполянта правильный класс получает $\lambda=\min(Mt/12,M't^2/120)$, каждый конкурирующий класс получает ноль. Леммы `class_score` и `exact_gap` вычисляют оценки через `OneLayer.finalState`.
+In `decoder` the interpolant becomes part of `SmoothResidualMLP` with radius $`1+R`$ and budgets $`M,M'`$. The residual identity has zero second derivative. The code at the common head’s output contributes zero to readout. Adding the interpolant gives the correct class $`\lambda=\min(Mt/12,M't^2/120)`$ and every competitor zero. The lemmas `class_score` and `exact_gap` compute the scores via `OneLayer.finalState`.
 
-При $n\ge2$, $0<t\le1$, $M,M'>0$ теорема `smooth_witness` устанавливает положительную точную маржу одного декодера, общего для всех входов данной длины. Теорема `attained` помещает этот зазор в множество допустимых маржей. Для `smooth_bddAbove` достаточно сравнить два выхода на тождественной таблице и применить локальную липшицевость между кодом и нулём. Даже постоянная разметка допустима. Теорема `smooth_lower` даёт $\lambda\le\Gamma_{\rm sm}(y)$, а `Rectangle.smooth_bounds` объединяет обе оценки при наличии чередующегося прямоугольника. Оптимальность константы $\lambda$ для класса не утверждается.
+For $`n\ge2`$, $`0<t\le1`$ and $`M,M'>0`$, theorem `smooth_witness` gives the exact positive margin of one decoder shared by all inputs of this length. Theorem `attained` places that gap in the set of attainable margins. For `smooth_bddAbove` it suffices to compare two class scores on the identity table and use local Lipschitz continuity between the code and the origin. Constant labels are allowed. Theorem `smooth_lower` gives $`\lambda\le\Gamma_{\rm sm}(y)`$ and `Rectangle.smooth_bounds` combines both bounds when an alternating rectangle exists. Optimality of $`\lambda`$ over the class is open.
 
-[Проверка формулировки статьи](../audits/OneHeadLabelMargin.lean) подставляет $t=R/(n+1)$ и исходное условие $n\ge3$. Достаточность $n\ge2$ в доказательстве связана с необходимостью выбрать конкурирующий класс.
+The [Manuscript statement check](../audits/OneHeadLabelMargin.lean) substitutes $`t=R/(n+1)`$ and restores $`n\ge3`$. The proof only needs $`n\ge2`$ to choose a competing class.
 
-## Двойной поиск · специализация доказана
+## Specialization to two-hop lookup
 
-[OneHeadLabelTwoHop](../Math/AttentionHead/OneHeadLabelTwoHop.lean) устанавливает совпадение множества допустимых маржей с `OneHead.smoothMargins` из Theorem 2. Для любых трёх различных индексов $s,a,b$ таблица $p$ получается из тождественной заменой $s\mapsto a$. Правка первой группы меняет цель в строке $s$ на $b$, правка второй меняет местами цели строк $a,b$. Лемма `twoHop_rectangle` проверяет оба множества правок, четвёртую таблицу и ответы $a,b,b,a$. При $n\ge3$ лемма `twoHop_factor` выводит $k=1$, $\ell=2$ и $\sqrt{k\ell/2}=1$.
+[OneHeadLabelTwoHop](../Math/AttentionHead/OneHeadLabelTwoHop.lean) identifies the set of attainable margins with `OneHead.smoothMargins` from Theorem 2. For any distinct $`s,a,b`$, obtain $`p`$ from the identity by setting $`s\mapsto a`$. The first group changes the target in row $`s`$ to $`b`$. The second swaps the targets in rows $`a,b`$. The lemma `twoHop_rectangle` checks both edit sets, the fourth table and answers $`a,b,b,a`$. Under $`n\ge3`$ the lemma `twoHop_factor` gives $`k=1`$, $`\ell=2`$ and $`\sqrt{k\ell/2}=1`$.
 
-При $0<t\le1$ лемма `twoHop_bounds` специализирует обе границы приложения F. Для любого $t\ge0$ лемма `twoHop_curvature` выводит оценку кривизны из общего прямоугольника. В сочетании с прежней липшицевой оценкой по двум расстояниям лемма `twoHop_upper` возвращает $\Gamma_{\rm sm}\le\min(M\min(1,t),M't^2)$ без ограничения $t\le1$.
+For $`0<t\le1`$ the lemma `twoHop_bounds` specializes both bounds in Appendix F. For every $`t\ge0`$ the lemma `twoHop_curvature` derives the curvature bound from the general rectangle. Combining this with the earlier two-distance Lipschitz bound, `twoHop_upper` recovers $`\Gamma_{\rm sm}\le\min(M\min(1,t),M't^2)`$ without assuming $`t\le1`$.
 
-[Аудит](../audits/OneHeadLabelTwoHop.lean) совместно проверяет две нижние оценки при $0<t\le1$. Для одного супремума можно взять максимум оценок от нормированной кубической функции и от интерполяции. Равенство этих оценок или оптимальность коэффициента не утверждаются.
+The [Audit](../audits/OneHeadLabelTwoHop.lean) checks both lower bounds together for $`0<t\le1`$. For the same supremum we can take the maximum of the bounds from the normalized cubic and from interpolation. They need not be equal and no coefficient is claimed optimal.
 
-## Публикационная сверка завершена
+## Cross-check against the manuscript
 
-Приложение F перечисляет восемь проверяемых деклараций. Вместе с 41 декларацией приложения B они входят в `CheckClaims.lean`. Все шесть файлов аудита ниже запускаются при полной проверке. [Инструкция](../REPRODUCE.md) описывает проверку в этой версии проекта.
+Appendix F lists eight declarations. Together with the 41 in Appendix B they appear in `CheckClaims.lean`. The full check runs all six audits below. The [Instructions](../REPRODUCE.md) explains how to reproduce the checks in this edition.
 
-Для проверки выполнить `lake build` и затем для каждого файла из списка запустить `lake env lean` с его путём.
+Run `lake build`, then run `lake env lean` with each path listed below.
 
 - `audits/OneHeadLabels.lean`
 - `audits/OneHeadLabelBump.lean`

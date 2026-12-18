@@ -1,187 +1,131 @@
-# Масштаб явной SwiGLU-оценки
+# How large is the explicit SwiGLU bound?
 
-> Историческая запись проекта по состоянию на 18 декабря 2026 года. Часть ранних опытов и служебных файлов осталась в локальном архиве. Актуальные результаты и команды проверки приведены в [README](README.ru.md).
+[Русский](swiglu_bound_scale_review.ru.md)
 
-_Проверено: 11 декабря 2026 года._
+> Historical record as of 18 December 2026. Some early experiments and working files remain in the private archive. See the [README](README.md) for current results and commands.
 
-## Сверка именно SwiGLU одношаговой оценки
+Reviewed on 11 December 2026.
 
-Проверена конкретная формализация, а не GELU-эксперименты. В `SwiGLU.lean`
-функция `swigluPaperStepQuadraticFactor` подставляет в общий коэффициент
-`smoothMLPPaperStepQuadraticFactor` следующие коэффициенты MLP:
+## One complete layer
 
-\[
-m_i=2.1\,\|W_{1,i}\|\|W_{2,i}\|\|W_{3,i}\|r_i,\qquad
-c_i=\|W_{1,i}\|\|W_{2,i}\|\|W_{3,i}
-       (2.2+0.5\|W_{1,i}\|r_i).
-\]
+In `SwiGLU.lean`, `swigluPaperStepQuadraticFactor` specializes `smoothMLPPaperStepQuadraticFactor` with the following SwiGLU derivative bounds.
 
-Это совпадает с коэффициентами SwiGLU в `formal_model.tex` при
-`r_i=\tilde\rho_i`. Значение `r_i` должно покрывать MLP-входной шар;
-использование большего радиуса допустимо, но усиливает предпосылку/оценку.
-Сам одношаговый множитель дополнительно зависит от attention-параметров
-`H_i,K_i,Kpaper_i,O_i,Omlp_i`; следовательно, это оценка полного слоя
-attention→SwiGLU, а не независимая от attention оценка SwiGLU-блока.
+```math
+\begin{aligned}
+&m_i=2.1\,\Vert W_{1,i}\Vert \Vert W_{2,i}\Vert \Vert W_{3,i}\Vert r_i,\\
+&c_i=\Vert W_{1,i}\Vert \Vert W_{2,i}\Vert \Vert W_{3,i}\Vert
+    (2.2+0.5\Vert W_{1,i}\Vert r_i).
+\end{aligned}
+```
 
-Общая формула множителя — сумма шести неотрицательных членов из
-`smoothMLPPaperStepQuadraticFactor`. Доказательство ограничивает им сразу все
-три координаты paper-рекуррентности `(p,p′,θ)` сверху на `B²` при `O_i≤B`.
-Послойная оценка затем использует `E₀=B₀`, `Eᵢ₊₁=AᵢEᵢ²`, где `Aᵢ` — этот
-SwiGLU-множитель; Lean доказывает точную форму
-`E_L=(∏ᵢ Aᵢ^(2^(L−1−i)))B₀^(2^L)`. Подмена всех `Aᵢ` числом `168M⁵` — отдельное,
-более грубое следствие при общих caps `M≥1`.
+They agree with `formal_model.tex` for $`r_i=\tilde\rho_i`$. The ball must cover the MLP input. A larger radius requires control on a larger set and can increase the bound. The factor also uses $`H_i,K_i,K'_i,O_i,O_{\mathrm{mlp},i}`$ from attention. This calculation covers attention followed by SwiGLU. The earlier GELU runs do not establish these constants.
 
-Итог сверки: формула производных и переход к квадратичному depth-envelope
-согласованы с формулировками гладкого MLP результата в статье. Это условная
-универсальная оценка: нужны локальный радиус, ограничения на веса и
-неотрицательные finite-depth caps attention, а margin-теорема дополнительно
-условна на `hSolve` (модель действительно решает задачу). Lean не доказывает,
-что для произвольной SwiGLU-модели эти caps малы, и численную силу bound это
-совпадение не устанавливает.
+The six nonnegative terms define $`A_i`$. If $`B\ge1`$ bounds $`O_i`$ and the three incoming coordinates $`(p,p',\theta)`$, each outgoing coordinate is bounded by $`A_iB^2`$. The scalar iteration starts at $`E_0=B_0`$. Replacing every factor by $`168M^5`$ requires uniform bounds with $`M\ge1`$.
 
-## Формула конечной оценки
+The result requires local radii, weight bounds and nonnegative attention bounds on the actual layers. The margin theorem also assumes `hSolve`, meaning that the model solves pointer chasing. Lean establishes the implication. The magnitude of the constants depends on the network.
 
-Новая конечная теорема задаёт
+## Uniform bound at finite depth
 
-\[
-Q=(1+2.1W^3r_0)(1+H_0R_0),\qquad S=Q^L\rho_0,
-\]
+Define
 
-а затем берёт `B₀=2S` и общий коэффициент `M` как максимум восьми неотрицательных слагаемых:
+```math
+\begin{aligned}
+&Q=(1+2.1W^3r_0)(1+H_0R_0),\\
+&S=Q^L\rho_0,
+\end{aligned}
+```
 
-\[
+Take $`B_0=2S`$ and the maximum of eight nonnegative quantities
+
+```math
 M=\max\{1,H_0,K_{\max},K'_{\max},2S,m_{\max},c_{\max},\widetilde\rho_{\max}\},
-\]
+```
 
-где
+where
 
-\[
-K_{\max}=4R_0\beta_0S(1+2\beta_0S^2),\quad
-K'_{\max}=2R_0(1+2\beta_0S^2),
-\]
-\[
-m_{\max}=2.1W^3r_0,\quad
-c_{\max}=W^3(2.2+0.5Wr_0),\quad
-\widetilde\rho_{\max}=S+H_0R_0S.
-\]
+```math
+\begin{aligned}
+&K_{\max}=4R_0\beta_0S(1+2\beta_0S^2),\\
+&K'_{\max}=2R_0(1+2\beta_0S^2),
+\end{aligned}
+```
 
-Поэтому
+```math
+\begin{aligned}
+&m_{\max}=2.1W^3r_0,\\
+&c_{\max}=W^3(2.2+0.5Wr_0),\\
+&\widetilde\rho_{\max}=S+H_0R_0S.
+\end{aligned}
+```
 
-\[
-\log_{10}\theta_L=(2^L-1)(\log_{10}168+5\log_{10}M)
-                 +2^L\log_{10}(2S).
-\]
+The uniform upper bound $`U_L`$ satisfies
 
-Это двойной экспоненциальный рост по глубине. При фиксированных caps и `Q>1` имеем `S=Q^Lρ₀`, а слагаемое `2S` входит в `M`; поэтому `log₁₀ θ_L` растёт как `Θ(L·2^L)`. В вырожденном случае `Q=1` остаётся рост порядка `2^L`.
+```math
+\begin{aligned}
+\theta_L &\le U_L=(168M^5)^{2^L-1}(2S)^{2^L},\\
+\log_{10}U_L &=(2^L-1)(\log_{10}168+5\log_{10}M)\\
+&\quad+2^L\log_{10}(2S).
+\end{aligned}
+```
 
-## Слой-зависимая форма
+For fixed caps and positive initial radius, $`Q>1`$ gives $`S=Q^L\rho_0`$ and $`M\ge2S`$. Thus $`\log_{10}U_L=\Theta(L2^L)`$. For $`Q=1`$ the logarithm grows as $`\Theta(2^L)`$ under the stated initial conditions. This double exponential describes the bound. It gives no matching lower bound on $`\theta_L`$.
 
-Для нового layerwise corollary рекурсия имеет вид `E₀=B₀`, `Eₗ₊₁=AₗEₗ²`, где `Aₗ` вычисляется из фактических коэффициентов слоя. Её точная форма, доказанная в Lean:
+## Layerwise bound
 
-\[
+Using the actual factors in $`E_{i+1}=A_iE_i^2`$ gives the exact product proved in Lean
+
+```math
 E_L=\left(\prod_{i=0}^{L-1}A_i^{2^{L-1-i}}\right)B_0^{2^L}.
-\]
+```
 
-Следовательно,
+Taking logarithms for positive factors gives
 
-\[
+```math
 \log_{10} E_L=\sum_{i=0}^{L-1}2^{L-1-i}\log_{10}A_i+2^L\log_{10}B_0.
-\]
+```
 
-Basic-layer margin theorem использует ту же `S=Q^Lρ₀` и `B₀=2S`, но не заменяет все `Aᵢ` единым `168M⁵`. Поэтому формула сохраняет послойные различия в одношаговых коэффициентах. Ниже приведён новый воспроизводимый расчёт для SwiGLU scaling designs.
+The basic-layer result keeps $`S=Q^L\rho_0`$ and $`B_0=2S`$ while retaining the variation between layers.
 
-## Численное сравнение на SwiGLU scaling designs
+## Synthetic SwiGLU networks
 
-`experiments/e5_mlp/swiglu_layerwise.py` воспроизводит scaling setup из
-`check_l72_mlp.py`: `N=64,128,256,512,1024`, seeds 0–7, `L=2`, `H=2`,
-`β=1`, `R=0.5`, `M_target=1`. Per-layer spectral norms и все коэффициенты
-`A_i` сохранены в `experiments/e5_mlp/swiglu_layerwise_results.jsonl`.
-Получено `log₁₀ θ_layerwise=32.852`. Общий cap для того же сгенерированного
-дизайна равен `M≈2.04·10¹²`, а uniform bound даёт
-`log₁₀ θ_uniform=208.123`. В этом сравнении layerwise оценка меньше uniform
-оценки примерно на **175.27 десятичных порядка**. Одношаговые множители:
-`A₀≈6.68·10³`, `A₁≈2.45·10⁸`.
+In `experiments/e5_mlp/` the historical script `swiglu_layerwise.py` repeated the design of `check_l72_mlp.py` for $`N\in\{64,128,256,512,1024\}`$, seeds 0–7, $`L=H=2`$, $`\beta=1`$, $`R=0.5`$ and target MLP norm 1. Random weights were normalized to prescribed operator norms. The record `swiglu_layerwise_results.jsonl` contained spectral norms and layer factors.
 
-Это сравнение двух recurrence bounds, но результат всё ещё очень велик:
-`θ_layerwise≈10^32.85`. Кроме того, decoder margin hypothesis
-`N≥4exp(Δ_max)` для этих designs требует `log₁₀ N_min≈94.55`, поэтому она не
-выполняется ни при одном протестированном `N`. Значит, расчёт сравнивает
-`θ`-envelopes, но не применяет финальную margin-теорему к этим сетям. Веса
-синтетические, случайные и нормированы на заданную операторную норму; это не
-результат на обученных моделях.
+With $`A_0\approx6.68\times10^3`$ and $`A_1\approx2.45\times10^8`$, the result was $`\log_{10}E_L=32.852`$. The uniform cap $`M\approx2.04\times10^{12}`$ gave $`\log_{10}U_L=208.123`$. The gain was **175.27 orders of magnitude**, yet the smaller bound still exceeded $`10^{32}`$. The length condition $`N\ge4\exp(\Delta_{\max})`$ required $`\log_{10}N_{\min}\approx94.55`$. None of these lengths qualified for the margin theorem.
 
-### Наблюдаемая смешанная разность при росте `N`
+### Measured mixed differences
 
-Отдельный скрипт `experiments/e5_mlp/swiglu_scaling.py` повторил только
-SwiGLU scaling-часть численного эксперимента: восемь seed для каждого `N`,
-при `d=8`, `L=2`, `H=2`, `β=1`, `R=0.5`, target MLP norm 1. Медианы
-`‖D_S D_T h_{i*}‖` для `N=64,128,256,512,1024` равны соответственно
-`9.82·10⁻⁵`, `3.45·10⁻⁵`, `9.00·10⁻⁶`, `1.66·10⁻⁶`, `4.28·10⁻⁷`.
-Логарифмический наклон по всему диапазону `64–1024` равен **−1.960**, а
-наклон последнего удвоения `512–1024` — **−1.956**. Это согласуется с
-наблюдаемым порядком `N⁻²` для этих случайных SwiGLU-сетей.
+With dimension 8 and the same settings, `swiglu_scaling.py` recorded eight runs per length. In increasing order of length the medians of $`\Vert D_S D_T h_{i^*}\Vert`$ were $`9.82\times10^{-5}`$, $`3.45\times10^{-5}`$, $`9.00\times10^{-6}`$, $`1.66\times10^{-6}`$ and $`4.28\times10^{-7}`$. The endpoint log–log slope was **−1.960**, with **−1.956** over the last doubling. This is consistent with $`N^{-2}`$ for this family. The finite sample, float64 arithmetic and length restriction limit the inference. The records were `swiglu_scaling_results.jsonl` and `swiglu_scaling_summary.json`.
 
-Это численная поддержка поведения выбранного семейства, не доказательство
-универсального worst-case bound: число seed и архитектур ограничено,
-вычисления float64, а проверенные `N` не удовлетворяют отдельному условию
-длины для применения финальной margin-теоремы, указанному выше. Данные и
-медианы сохранены в `experiments/e5_mlp/swiglu_scaling_results.jsonl` и
-`experiments/e5_mlp/swiglu_scaling_summary.json`.
+### Comparison with the theorem
 
-### Фактическая смешанная разность против теоремной границы
+For 40 networks in each regime `swiglu_bound_compare.py` compared the measured difference with $`16E_L\exp(2\Delta)/N^2`$. The factor 8 applies to the margin of a solver after cancellation.
 
-Скрипт `experiments/e5_mlp/swiglu_bound_compare.py` дополнительно сопоставляет
-измеренную величину с layerwise mixed-difference bound. Для неё правильный
-множитель равен `16 θ_L exp(2Δ)/N²`: множитель `8` относится к PC-margin
-заключению и применим только к сети, решающей PC. Сравнение выполнено для
-тех же 40 SwiGLU-сетей на каждом из двух режимов:
-
-| Режим | Нормы `(β,R,M_target)` | `log₁₀ N_min` | Медиана при `N=1024` | Граница при `N=1024` | Граница / факт |
+| Regime | Norms $`(\beta ,R,M_{\mathrm{target}})`$ | $`\log_{10} N_{\min}`$ | Median at $`N=1024`$ | Bound at $`N=1024`$ | Bound / median |
 |---|---:|---:|---:|---:|---:|
-| исходный | `(1, 0.5, 1)` | `94.55` | `4.28·10⁻⁷` | `10^215.93` | около `10^222.30` |
-| малые нормы | `(0.05, 0.25, 0.01)` | `0.71` | `1.06·10⁻⁸` | около `2.97·10²` | около `10^10.45` |
+| original | (1, 0.5, 1) | 94.55 | $`4.28\cdot 10^{-7}`$ | $`10^{215.93}`$ | about $`10^{222.30}`$ |
+| small norms | (0.05, 0.25, 0.01) | 0.71 | $`1.06\cdot 10^{-8}`$ | about $`2.97\cdot 10^{2}`$ | about $`10^{10.45}`$ |
 
-В исходном режиме длина гипотезе не удовлетворяет, поэтому bound там
-приводится только как формальная экстраполяция и не засчитывается как
-проверка теоремы. В режиме малых норм длины `64…1024` условию удовлетворяют;
-смешанная разность ниже доказанной границы во всех 40 прогонах, но граница
-остаётся примерно на десять порядков выше факта и численно вакуозна на этом
-масштабе. Сопоставление подтверждает совместимость данных с bound для
-выбранных моделей, но не проверяет все сети и не доказывает теорему.
+The first row extrapolates outside the length hypothesis. In the small-norm regime all 40 cases satisfied the length condition and fell below the bound. The gap of roughly ten orders of magnitude limits its numerical usefulness.
 
-### Откуда в малонормированном режиме берутся десять порядков
+### Where the gap comes from
 
-`experiments/e5_mlp/swiglu_gap_decomposition.py` вычисляет paper-рекуррентность
-по трём координатам непосредственно из layerwise caps и сравнивает её со
-скалярным `E`-envelope на `N=1024`:
+At $`N=1024`$, `swiglu_gap_decomposition.py` evaluated the three coordinates directly from the layer bounds and compared them with the scalar iteration.
 
-| Вклад | Десятичные порядки |
+| Contribution | Orders of magnitude |
 |---|---:|
-| Скалярый envelope против точной координаты `θ` paper-рекуррентности | `5.186` |
-| Paper-рекуррентность против наблюдаемой медианы, включая `16e^{2Δ}/N²` | `5.261` |
-| Полный разрыв скалярной границы до наблюдаемой медианы | `10.447` |
+| Scalar bound versus coordinate $`\theta`$ of the recurrence | 5.186 |
+| Coordinate recurrence versus median including $`16e^{2\Delta }/N^{2}`$ | 5.261 |
+| Total scalar bound versus median | 10.447 |
 
-В скалярном `log₁₀ θ` начальный радиус даёт `2.778` порядка, взвешенные
-одношаговые множители — ещё `2.721` и `1.582`. В самих факторах `A₀,A₁`
-в малонормированном режиме attention-base составляет около `94`–`95%`,
-липшицевый прирост SwiGLU — `3`–`4.5%`, а явные curvature terms — около `2%`.
-В финальном обновлении `θ` второй слой attention injection даёт около `74%`,
-перенос уже накопленной `θ` — `14%`, coupling с `p′` — `10%`, а текущий
-curvature term SwiGLU — около `2.5%`.
+The initial radius contributes 2.778 decades to $`\log_{10}E_L`$ and the weighted factors contribute 2.721 and 1.582. Attention accounts for about 94–95% of the factors, the SwiGLU Lipschitz increment for 3–4.5% and explicit curvature for about 2%. In the last update of $`\theta`$, attention generates about 74%, propagation accounts for 14%, coupling to $`p'`$ for 10% and current SwiGLU curvature for 2.5%.
 
-Это указывает на два сопоставимых источника основного разрыва: скаляризация
-`(p,p′,θ)` и грубость координатной attention recurrence относительно
-конкретной сети. В этом режиме явная кривизна SwiGLU не главный источник
-разрыва. Декомпозиция диагностическая: она разлагает вычисленные слагаемые,
-но не является новым доказательством и не позволяет независимо удалить
-отдельные члены из универсальной оценки. Подробные значения по слоям лежат
-в `experiments/e5_mlp/swiglu_gap_decomposition.json`.
+Scalar reduction and the looseness of the coordinate estimates account for comparable losses. The breakdown in `swiglu_gap_decomposition.json` does not justify deleting any term from the universal bound.
 
-## Иллюстративные сценарии
+## Illustrative scenarios
 
-Кроме измеренного SwiGLU-прогона ниже, таблица остаётся иллюстрацией uniform-cap формулы на условных параметрах `H₀=2`, `R₀=W=r₀=ρ₀=1` и двух значениях `β₀`. `Δ_cap=2β₀(Q^{L-1}ρ₀)^2` — достаточная верхняя граница для `hDelta`, полученная из радиусного envelope. `N_min=4 exp(Δ_cap)` — минимальная длина, требуемая условием теоремы; в таблице дан `log₁₀ N_min`.
+Take $`H_0=2`$, $`R_0=W=r_0=\rho_0=1`$ and two choices of $`\beta_0`$. The radius bound gives a sufficient cap $`\Delta_{\rm cap}=2\beta_0(Q^{L-1}\rho_0)^2`$. The table uses the real threshold $`N_{\min}=4\exp(\Delta_{\rm cap})`$. The sum columns describe the older choice of cap and the maximum columns the Lean corollary.
 
-| `β₀` | `L` | `S` | `M_sum` | `M_max` | `log₁₀ θ_sum` | `log₁₀ θ_max` | `Δ_cap` | `log₁₀ N_min` |
+| $`\beta _0`$ | $`L`$ | $`S`$ | $`M_{\mathrm{sum}}`$ | $`M_{\mathrm{max}}`$ | $`\log_{10} U_{\mathrm{sum}}`$ | $`\log_{10} U_{\mathrm{max}}`$ | $`\Delta _{\mathrm{cap}}`$ | $`\log_{10} N_{\min}`$ |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
 | 1 | 1 | 9.3 | 6.87·10³ | 6.47·10³ | 23.95 | 23.82 | 2 | 1.47 |
 | 1 | 2 | 86.49 | 5.21·10⁶ | 5.18·10⁶ | 116.38 | 116.34 | 172.98 | 75.73 |
@@ -190,14 +134,12 @@ curvature term SwiGLU — около `2.5%`.
 | 0.01 | 2 | 86.49 | 1.26·10³ | 521 | 62.15 | 56.38 | 1.7298 | 1.35 |
 | 0.01 | 3 | 804.36 | 4.46·10⁵ | 4.16·10⁵ | 238.96 | 237.91 | 149.61 | 65.58 |
 
-При выполнении `N≥4exp(Δ)` множитель в margin-заключении удовлетворяет `8exp(2Δ)/N²≤1/2`; значит, на границе допустимого `N` итоговая правая часть не больше `θ_L/2`. В таблице `log₁₀θ_L` уже показывает масштаб этого главного фактора. При указанных caps оценка становится неинформативной для обычных длин и глубин даже при `β₀=0.01`; в случае `β₀=1` условие на длину само становится непрактичным уже при `L=2`.
+For $`N\ge4\exp(\Delta)`$ the margin multiplier $`8\exp(2\Delta)/N^2`$ is at most $`1/2`$. Even half the envelope can be very large for $`\beta_0=0.01`$. For $`\beta_0=1`$ the sufficient length itself is impractical by depth two.
 
-## Как это соотносится с численным разделом рукописи
+## Relation to the early manuscript
 
-`summary_en.tex` сообщает для тестов `N=64`–`1024`, что worst-case constants были слабее измеренных значений примерно на `10^{10}`–`10^{40}`; для instance-specific corollary gap указан порядка `2·10^4` для конструкции и `3·10^5`–`4·10^6` для случайных сетей. Доступные aggregate результаты не содержат параметров, из которых получены эти gaps. Новый расчет — отдельный воспроизводимый recurrence comparison; он не подтверждает эти experimental gaps. Табличные колонки `M_sum` и `θ_sum` показывают прежнюю формулу; `M_max` и `θ_max` — uniform-cap Lean-версию.
+For lengths 64–1024, `summary_en.tex` reported worst-case gaps of roughly $`10^{10}`$ to $`10^{40}`$ and instance-specific gaps around $`2\times10^4`$ for the construction and $`3\times10^5`$ to $`4\times10^6`$ for random networks. The aggregates lack the original network parameters. This separate experiment cannot reproduce those particular ratios.
 
-**Вывод:** замена суммы на максимум Lean-доказана, а layerwise recurrence сохраняет различия между слоями. Наблюдаемый наклон смешанной разности `−1.960` согласуется с `N⁻²` для выбранного семейства. В режиме малых норм length hypothesis выполнена, и фактическая разность ниже теоремной границы во всех 40 случаях, однако bound примерно на десять десятичных порядков больше факта. В исходном режиме длины слишком малы для применения margin-теоремы. Ни эксперимент, ни оценки не доказывают универсальность; double-exponential dependence по глубине остаётся. Для проверки опубликованных experimental gaps нужны параметры именно тех SwiGLU-сетей.
+## Recommendation
 
-## Рекомендуемое улучшение
-
-SwiGLU scaling run теперь сохраняет layerwise коэффициенты и сравнивает layerwise и uniform envelopes. Если далее понадобится соотнести этот результат с опубликованными experimental gaps, нужно сохранить или восстановить параметры соответствующих сетей; это отдельная численная воспроизводимость, не пробел в Lean-доказательстве.
+Keep the layer coefficients and both envelopes. Recover the exact network parameters before attempting to reproduce the earlier ratios. That question concerns experimental reproducibility. The Lean proof already covers the change from a sum to a maximum and the layerwise product.

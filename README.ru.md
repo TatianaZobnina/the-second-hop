@@ -24,6 +24,14 @@
 
 Точные кванторы и ограничения приведены в [рукописи](arxiv/dist/Sharp-Margins-Zobnina.pdf) и в типах теорем Lean. Оценки относятся к вычислению с вещественными числами. Вопрос о том, научится ли сеть строить такие решения по примерам, остаётся открытым.
 
+## Математические аудиты
+
+- [Полиномиальная конструкция ReLU](relu_polynomial_audit.ru.md)
+- [Перегруппировка D3–D6](swiglu_d4_transfer.ru.md)
+- [Приложение F и Lean](internal_review/appendix_f_lean.ru.md)
+- [Масштаб оценки SwiGLU](swiglu_bound_scale_review.ru.md)
+- [Сверка ранней рукописи с Lean](article_lean_conformance_audit.ru.md)
+
 ## Как проверить
 
 Установите Git и [elan](https://github.com/leanprover/elan). Из корня проекта или распакованного именного архива выполните
