@@ -75,7 +75,7 @@ B_*(x,y)=-\beta (P_Qx)_{s_*}(P_Qy)_k .
 
 ```math
 \begin{aligned}
-&|(X_k-\mathbb{E}X)(Y_k-\mathbb{E}Y)-\operatorname{Cov}(X,Y)|\\
+&|(X_k-\mathbb{E}X)(Y_k-\mathbb{E}Y)-\mathrm{Cov}(X,Y)|\\
 &\le (1+u)(1+v_0)+\sqrt{(1-u^2)(1-v_0^2)}\\
 &\le 2+u+v_0\le4 .
 \end{aligned}

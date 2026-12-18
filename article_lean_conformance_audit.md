@@ -62,18 +62,85 @@ The adapter requires $`0<L`$. Euclidean spaces satisfy `CompleteSpace`. Lean che
 
 ## Register at the time of review
 
-| Item | Source | Evidence | Status | Notes |
-|---|---|---|---|---|
-| Theorem 7 | `summary_en.tex`, `thm:2hop` | `pcDecoder_margin_bound_finite`, `pcDecoder_theorem7_chain` | Verified | Only the first $`L`$ layers matter. |
-| Lemma 7.2 | `summary_en.tex`, `lem:propag` | `causalNetwork_fourPoint_propagation`, `layerRecurrenceSequence`, `causalMaskedLayer_fourPoint_envelope_step` | Verified | See indexing below. |
-| PC square | `summary_en.tex` | `pcBase`, `pcSwitchS/T/ST`, `pcDecoder_margin_le_half_min_of_size` | Verified | Answers $`c_1,c_3,c_3,c_1`$ give factor `1/2`. |
-| D1–D6 | `summary_en.tex` | `Query.lean`, `Key.lean`, `GradientHessian.lean`, `HessianBounds.lean` | Verified | See the block comparison. |
-| Theorem 10 | `summary_en.tex`, `thm:smooth` | `pcSmoothMLPDecoder_margin_bound_finite`, `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` | Verified | Margin factor $`8 \theta _L \exp (2\Delta )/N^{2}`$. |
-| Proposition 3 | `summary_en.tex`, `prop:Ffree` and `formal_model.tex`, `prop:F-free` | Analytic | Outside Lean at review | Query amplification is free in `Fclass`. The one-retrieval comparison needs $`\Delta \ge \ln 2`$. A gap remains for small $`\Delta`$. |
-| Proposition 9 | `summary_en.tex`, `prop:lip` | Analytic | Outside Lean at review | Corrected margin $`MR/(4\sqrt 3(N+1))`$ and $`\mathrm{Lip}\le M`$ for a finite ReLU network. |
-| Instance bounds | `formal_model.tex` §7.5 and `summary_en.tex` | Restricted norms | Analytic | Directional D1–D6. |
-| One retrieval | `summary_en.tex` lines 61–63 | Earlier work | Background | Separate citation required. |
-| Experiments | `summary_en.tex` lines 142–144 and 178–188 | `experiments/e5_mlp/`, `certify_directional_results.jsonl` | Float64 | 16 designs per row, SVD bases and local GELU bounds on convex hulls. No interval certification. |
+### Theorem 7
+
+- **Source** · `summary_en.tex`, `thm:2hop`
+- **Evidence** · `pcDecoder_margin_bound_finite`, `pcDecoder_theorem7_chain`
+- **Status** · Verified
+
+Only the first $`L`$ layers matter.
+
+### Lemma 7.2
+
+- **Source** · `summary_en.tex`, `lem:propag`
+- **Evidence** · `causalNetwork_fourPoint_propagation`, `layerRecurrenceSequence`, `causalMaskedLayer_fourPoint_envelope_step`
+- **Status** · Verified
+
+See indexing below.
+
+### PC square
+
+- **Source** · `summary_en.tex`
+- **Evidence** · `pcBase`, `pcSwitchS/T/ST`, `pcDecoder_margin_le_half_min_of_size`
+- **Status** · Verified
+
+Answers $`c_1,c_3,c_3,c_1`$ give factor `1/2`.
+
+### D1–D6
+
+- **Source** · `summary_en.tex`
+- **Evidence** · `Query.lean`, `Key.lean`, `GradientHessian.lean`, `HessianBounds.lean`
+- **Status** · Verified
+
+See the block comparison.
+
+### Theorem 10
+
+- **Source** · `summary_en.tex`, `thm:smooth`
+- **Evidence** · `pcSmoothMLPDecoder_margin_bound_finite`, `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise`
+- **Status** · Verified
+
+Margin factor $`8 \theta _L \exp (2\Delta )/N^{2}`$.
+
+### Proposition 3
+
+- **Source** · `summary_en.tex`, `prop:Ffree` and `formal_model.tex`, `prop:F-free`
+- **Evidence** · Analytic
+- **Status** · Outside Lean at review
+
+Query amplification is free in `Fclass`. The one-retrieval comparison needs $`\Delta \ge \ln 2`$. A gap remains for small $`\Delta`$.
+
+### Proposition 9
+
+- **Source** · `summary_en.tex`, `prop:lip`
+- **Evidence** · Analytic
+- **Status** · Outside Lean at review
+
+Corrected margin $`MR/(4\sqrt 3(N+1))`$ and $`\mathrm{Lip}\le M`$ for a finite ReLU network.
+
+### Instance bounds
+
+- **Source** · `formal_model.tex` §7.5 and `summary_en.tex`
+- **Evidence** · Restricted norms
+- **Status** · Analytic
+
+Directional D1–D6.
+
+### One retrieval
+
+- **Source** · `summary_en.tex` lines 61–63
+- **Evidence** · Earlier work
+- **Status** · Background
+
+Separate citation required.
+
+### Experiments
+
+- **Source** · `summary_en.tex` lines 142–144 and 178–188
+- **Evidence** · `experiments/e5_mlp/`, `certify_directional_results.jsonl`
+- **Status** · Float64
+
+16 designs per row, SVD bases and local GELU bounds on convex hulls. No interval certification.
 
 ## First pass
 
@@ -245,18 +312,79 @@ Building Lean checks the formal terms. Matching the manuscript requires the comp
 
 Follow `pcSwiGLUDecoder_margin_finite_explicit` in `Math/AttentionHead/SwiGLU.lean` through `swigluTheta_finite_from_radius_recurrence` and `pcSwiGLUDecoder_margin_of_theta_bound`. Compare `summary_en.tex` and `formal_model/formal_model.tex`, label `thm:smoothmlp`.
 
-| Component | Comparison | Effect |
-|---|---|---|
-| $`\mathrm{attention} \to u + f_\ell (u)`$ and $`f_\ell (0)=0`$ | `thm:smoothmlp` requires $`f_\ell (0)=0`$. The map $`W_2(\mathrm{SiLU}(W_1x)\odot W_3x)`$ satisfies it by $`\mathrm{SiLU}(0)=0`$ and $`W_30=0`$. | Matches |
-| $`C^{2}`$ on the ball $`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$ | The bounds are $`m_\ell =2.1\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert r_\ell`$ and $`c_\ell =\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert (2.2+0.5\Vert W_1\Vert r_\ell )`$, with $`\widetilde{\rho }_\ell \le r_\ell`$. | Choose $`r_\ell =\widetilde{\rho }_\ell`$ for literal agreement. A larger $`r_\ell`$ increases the estimates. |
-| $`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$ and $`\rho _\ell =(1+M_\ell )\widetilde{\rho }_\ell`$ | `hRadiusStep` gives $`(1+m_\ell )(\rho +H R \rho )`$. | Set $`M_\ell =m_\ell`$. |
-| $`K_\ell =4R_\ell \beta _\ell \rho _{\ell -1}(1+2\beta _\ell \rho _{\ell -1}^{2})`$, $`K'_\ell =2R_\ell (1+2\beta _\ell \rho _{\ell -1}^{2})`$ and $`O_\ell=2\rho_\ell`$ | $`K'`$ is called `Kpaper`. The post-attention radius is $`O_{\rm mlp}=\rho +H R\rho =\widetilde{\rho }`$. | `smoothMLPPaperStep` uses the residual multiplier $`1+m`$. |
-| Fixed $`H`$ | Lean uses $`\mathrm{card}(\mathrm{heads}_\ell )`$ with $`\mathrm{card}(\mathrm{heads}_\ell )\le H_0`$. | Take $`H_0=H`$. |
-| Common cap $`M`$ | Theorem 10 allows $`M_\ell ,M'_\ell`$. Set $`S=Q^L\rho _0`$, $`Q=(1+2.1W^{3}r_0)(1+H_0R_0)`$ and $`B_0=2S`$. Take $`M`$ as the maximum of bounds for $`1,H_0,K,K',O,m,c,O_{\rm mlp}`$ to obtain $`\theta_L\le(168M^5)^{2^L-1}(2S)^{2^L}`$. | The caps $`H_0,R_0,\beta _0,W,r_0`$ and initial radius imply `hMHead`, `hMK`, `hMKpaper`, `hMO`, `hMOmlp`, `hMLip` and `hMSecond`. The dependence on $`L`$ is very fast. |
-| Layerwise version | `pcSwiGLUDecoder_margin_bound_finite_layerwise` and `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` use $`E_0=2S`$, $`E_{\ell +1}=A_{\ell}E_{\ell}^{2}`$ with $`A_{\ell}`$ given by `smoothMLPPaperStepQuadraticFactor`. Thus $`E_L=\left(\prod_{i=0}^{L-1}A_i^{2^{L-1-i}}\right)B_0^{2^L}`$. Both versions use `hn`, `hL`, `hLength`, `hDelta`, `hEmbed`, `hReadout`, `hSolve`, initial bounds $`1\le \rho _0`$, $`\rho (0)\le \rho _0`$, $`1\le \rho (0)`$, nonnegative $`H_0,R_0,W,r_0`$ and $`\mathrm{heads}\le H_0`$, $`R\le R_0`$, $`\Vert W_j\Vert \le W`$, $`r\le r_0`$. Both derive $`S=Q^L\rho _0`$ and $`B_0=2S`$. | Drop $`\beta _0\ge 0`$ and $`\beta _i\le \beta _0`$. Actual $`\beta _i`$ enter $`A_i`$ and `hDelta` remains. No common $`M`$ is needed. The assumption `hSolve` still requires a solver. |
-| Initial radius | $`1\le \rho (0)`$ and $`\rho (0)\le \rho _0`$ hold with $`\rho _0=\rho (0)`$ if the decoder has the required initial lower bound. | `hEmbed` keeps the token norm condition. |
-| $`\Delta`$ and length | Theorem 7 uses $`N\ge 4 \exp (\Delta _{\mathrm{max}})`$ and gives $`\gamma \le 8 \theta _L \exp (2\Delta _{\mathrm{max}})/N^{2}`$. Lean takes $`N=n+1`$, `hLength:4 exp Delta≤n+1` and $`2\beta _\ell \rho _\ell ^{2}\le \Delta`$, preserving $`8 \exp (2\Delta )/(n+1)^{2}`$. | $`\Delta`$ may upper-bound $`\Delta _{\mathrm{max}}`$. The assumption `hSolve` requires margin $`\gamma`$. |
-| Finite depth versus all $`\ell`$ | `FiniteCausalSwiGLUData` and `pcSwiGLUDecoder_margin_bound_finite_explicit` take data on `Fin L`. The theorem `pcSwiGLUDecoder_margin_from_basic_layer_caps` derives the caps. | Beyond $`L`$ use empty heads, $`f=0`$ and constant radius. Inputs are $`H_0,R_0,\beta _0,W,r_0`$, $`\rho _0`$ and a lower bound on $`\rho (0)`$. The build `lake build Math.AttentionHead` passed. |
+### Architecture
+
+$`\mathrm{attention} \to u + f_\ell (u)`$ and $`f_\ell (0)=0`$
+
+`thm:smoothmlp` requires $`f_\ell (0)=0`$. The map $`W_2(\mathrm{SiLU}(W_1x)\odot W_3x)`$ satisfies it by $`\mathrm{SiLU}(0)=0`$ and $`W_30=0`$.
+
+Matches
+
+### Local smoothness and MLP coefficients
+
+$`C^{2}`$ on the ball $`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$
+
+The bounds are $`m_\ell =2.1\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert r_\ell`$ and $`c_\ell =\Vert W_1\Vert \Vert W_2\Vert \Vert W_3\Vert (2.2+0.5\Vert W_1\Vert r_\ell )`$, with $`\widetilde{\rho }_\ell \le r_\ell`$.
+
+Choose $`r_\ell =\widetilde{\rho }_\ell`$ for literal agreement. A larger $`r_\ell`$ increases the estimates.
+
+### Radius recurrence
+
+$`\widetilde{\rho }_\ell =(1+H R_\ell )\rho _{\ell -1}`$ and $`\rho _\ell =(1+M_\ell )\widetilde{\rho }_\ell`$
+
+`hRadiusStep` gives $`(1+m_\ell )(\rho +H R \rho )`$.
+
+Set $`M_\ell =m_\ell`$.
+
+### Attention coefficients
+
+$`K_\ell =4R_\ell \beta _\ell \rho _{\ell -1}(1+2\beta _\ell \rho _{\ell -1}^{2})`$, $`K'_\ell =2R_\ell (1+2\beta _\ell \rho _{\ell -1}^{2})`$ and $`O_\ell=2\rho_\ell`$
+
+$`K'`$ is called `Kpaper`. The post-attention radius is $`O_{\rm mlp}=\rho +H R\rho =\widetilde{\rho }`$.
+
+`smoothMLPPaperStep` uses the residual multiplier $`1+m`$.
+
+### Head count
+
+The paper fixes $`H`$. Lean uses $`\mathrm{card}(\mathrm{heads}_\ell )`$ with $`\mathrm{card}(\mathrm{heads}_\ell )\le H_0`$.
+
+Take $`H_0=H`$.
+
+### Uniform bound and depth dependence
+
+Common cap $`M`$
+
+Theorem 10 allows $`M_\ell ,M'_\ell`$. Set $`S=Q^L\rho _0`$, $`Q=(1+2.1W^{3}r_0)(1+H_0R_0)`$ and $`B_0=2S`$. Take $`M`$ as the maximum of bounds for $`1,H_0,K,K',O,m,c,O_{\rm mlp}`$ to obtain $`\theta_L\le(168M^5)^{2^L-1}(2S)^{2^L}`$.
+
+The caps $`H_0,R_0,\beta _0,W,r_0`$ and initial radius imply `hMHead`, `hMK`, `hMKpaper`, `hMO`, `hMOmlp`, `hMLip` and `hMSecond`. The dependence on $`L`$ is very fast.
+
+### Layerwise version
+
+`pcSwiGLUDecoder_margin_bound_finite_layerwise` and `pcSwiGLUDecoder_margin_from_basic_layer_caps_layerwise` use $`E_0=2S`$, $`E_{\ell +1}=A_{\ell}E_{\ell}^{2}`$ with $`A_{\ell}`$ given by `smoothMLPPaperStepQuadraticFactor`. Thus $`E_L=\left(\prod_{i=0}^{L-1}A_i^{2^{L-1-i}}\right)B_0^{2^L}`$. Both versions use `hn`, `hL`, `hLength`, `hDelta`, `hEmbed`, `hReadout`, `hSolve`, initial bounds $`1\le \rho _0`$, $`\rho (0)\le \rho _0`$, $`1\le \rho (0)`$, nonnegative $`H_0,R_0,W,r_0`$ and $`\mathrm{heads}\le H_0`$, $`R\le R_0`$, $`\Vert W_j\Vert \le W`$, $`r\le r_0`$. Both derive $`S=Q^L\rho _0`$ and $`B_0=2S`$.
+
+Drop $`\beta _0\ge 0`$ and $`\beta _i\le \beta _0`$. Actual $`\beta _i`$ enter $`A_i`$ and `hDelta` remains. No common $`M`$ is needed. The assumption `hSolve` still requires a solver.
+
+### Initial radius
+
+$`1\le \rho (0)`$ and $`\rho (0)\le \rho _0`$ hold with $`\rho _0=\rho (0)`$ if the decoder has the required initial lower bound.
+
+`hEmbed` keeps the token norm condition.
+
+### Length and margin
+
+$`\Delta`$ and length
+
+Theorem 7 uses $`N\ge 4 \exp (\Delta _{\mathrm{max}})`$ and gives $`\gamma \le 8 \theta _L \exp (2\Delta _{\mathrm{max}})/N^{2}`$. Lean takes $`N=n+1`$, `hLength:4 exp Delta≤n+1` and $`2\beta _\ell \rho _\ell ^{2}\le \Delta`$, preserving $`8 \exp (2\Delta )/(n+1)^{2}`$.
+
+$`\Delta`$ may upper-bound $`\Delta _{\mathrm{max}}`$. The assumption `hSolve` requires margin $`\gamma`$.
+
+### Finite depth
+
+Finite depth versus all $`\ell`$
+
+`FiniteCausalSwiGLUData` and `pcSwiGLUDecoder_margin_bound_finite_explicit` take data on `Fin L`. The theorem `pcSwiGLUDecoder_margin_from_basic_layer_caps` derives the caps.
+
+Beyond $`L`$ use empty heads, $`f=0`$ and constant radius. Inputs are $`H_0,R_0,\beta _0,W,r_0`$, $`\rho _0`$ and a lower bound on $`\rho (0)`$. The build `lake build Math.AttentionHead` passed.
 
 ### Assessment
 
